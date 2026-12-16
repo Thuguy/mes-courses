@@ -5,15 +5,15 @@ const dir = path.join(__dirname, '..');
 const el = () => ({ textContent: '', innerHTML: '', className: '', dataset: {}, classList: { toggle() {} }, addEventListener() {}, click() {} });
 const mem = {};
 const ctx = {
-  console, setTimeout, clearTimeout, Math, JSON, Date, Map, Set, Promise, FormData: class {},
+  console, setTimeout, clearTimeout, Math, JSON, Date, Map, Set, Promise, FormData: class {}, URLSearchParams,
   localStorage: { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } },
   document: { querySelector: () => el(), querySelectorAll: () => [], addEventListener() {}, createElement: el },
   navigator: {}, location: { protocol: 'file:' }, window: { scrollTo() {} }, URL: { createObjectURL() {} }, Blob: class {}
 };
 vm.createContext(ctx);
 // const/let de recettes.js et app.js : on les exporte via un epilogue
-const src = fs.readFileSync(path.join(dir, 'recettes.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'app.js'), 'utf8') +
-  '\n;globalThis.T={norm,couverture,calculCourses,ACTIONS,get S(){return S},set S(v){S=v},RECETTES,ajouterStock};';
+const src = fs.readFileSync(path.join(dir, 'recettes.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'dico.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'app.js'), 'utf8') +
+  '\n;globalThis.T={norm,couverture,calculCourses,ACTIONS,get S(){return S},set S(v){S=v},RECETTES,ajouterStock,canon,estBase,recetteDepuisSpoonacular,rayonDepuisAllee,spoonacular,enLigne,ingredientsRecherche,toutes};';
 vm.runInContext(src, ctx);
 const T = ctx.T;
 
@@ -52,11 +52,11 @@ T.S.chats = []; T.S.plan = ['r1'];
 T.S.stock = [{ nom: 'pâtes', qte: 150, unite: 'g' }, { nom: 'sauce tomate', qte: 150, unite: 'g' }, { nom: 'oignon', qte: 0.5, unite: 'pièce' }];
 T.ACTIONS.mange({ dataset: { id: 'r1' } });
 const st = Object.fromEntries(T.S.stock.map(i => [i.nom, i.qte]));
-assert.deepStrictEqual(st, { 'pâtes': 50 }, 'sauce et oignon epuises, pates 50 g');
-assert.deepStrictEqual(T.S.plan, []);
+assert.strictEqual(JSON.stringify(st), JSON.stringify({ 'pâtes': 50 }), 'sauce et oignon epuises, pates 50 g');
+assert.strictEqual(JSON.stringify(T.S.plan), JSON.stringify([]));
 T.ACTIONS.undo();
 assert.strictEqual(T.S.stock.length, 3, 'undo restaure le stock');
-assert.deepStrictEqual(T.S.plan, ['r1']);
+assert.strictEqual(JSON.stringify(T.S.plan), JSON.stringify(['r1']));
 console.log('ok manger + annuler');
 
 // Courses faites : les articles coches vont au stock et les chats se remplissent
@@ -70,4 +70,59 @@ assert.strictEqual(T.S.manuels.length, 0, 'manuel retire');
 assert.strictEqual(T.S.chats[0].qte, 28, 'chat : 2/j x 14 j');
 assert.ok(!noms.includes('papier'), 'article manuel pas dans le stock alimentaire');
 console.log('ok courses faites');
-console.log('TOUS LES TESTS PASSENT');
+// ---- Recettes en ligne
+assert.strictEqual(T.canon('poulet'), T.canon('chicken'), 'poulet = chicken');
+assert.strictEqual(T.canon('Tomates'), T.canon('tomatoes'), 'tomates = tomatoes');
+assert.strictEqual(T.canon('oeufs'), T.canon('eggs'));
+assert.ok(T.estBase('sel') && T.estBase('olive oil') && T.estBase('Salt') && T.estBase('black pepper') && !T.estBase('poulet'));
+console.log('ok dictionnaire');
+
+const fiche = { id: 716429, title: 'Pasta with Garlic, Scallions', servings: 2, readyInMinutes: 45, extendedIngredients: [
+  { name: 'pasta', nameClean: 'pasta', aisle: 'Pasta and Rice', measures: { metric: { amount: 200, unitShort: 'g' } } },
+  { name: 'cloves garlic', nameClean: 'garlic', aisle: 'Produce', measures: { metric: { amount: 4, unitShort: '' } } },
+  { name: 'chicken breast', aisle: 'Meat', measures: { metric: { amount: 300, unitShort: 'g' } } },
+  { name: 'milk', aisle: 'Milk, Eggs, Other Dairy', measures: { metric: { amount: 100, unitShort: 'ml' } } }] };
+const rc = T.recetteDepuisSpoonacular(fiche);
+assert.strictEqual(rc.id, 'sp716429'); assert.strictEqual(rc.temps, 45); assert.strictEqual(rc.perso, true);
+assert.strictEqual(JSON.stringify(rc.ing[0]), JSON.stringify(['pasta', 100, 'g', 'Épicerie']), 'quantité pour 1 personne');
+assert.strictEqual(JSON.stringify(rc.ing[1]), JSON.stringify(['garlic', 2, 'pièce', 'Fruits & légumes']));
+assert.strictEqual(rc.ing[2][3], 'Boucherie / Poisson'); assert.strictEqual(rc.ing[3][3], 'Crèmerie');
+console.log('ok conversion Spoonacular');
+
+// La recette importée s'intègre au stock français et aux courses
+T.S.perso = [rc]; T.S.plan = [rc.id]; T.S.chats = []; T.S.manuels = [];
+T.S.stock = [{ nom: 'pâtes', qte: 60, unite: 'g' }, { nom: 'poulet', qte: 500, unite: 'g' }];
+const c2 = T.calculCourses();
+assert.strictEqual(c2.find(x => x.nom === 'pasta').q, 40, 'pâtes (stock FR) comptées pour pasta : 100 - 60');
+assert.ok(c2.find(x => x.nom === 'garlic') && c2.find(x => x.nom === 'milk'));
+console.log('ok recette en ligne dans les courses :', c2.map(x => x.nom + ':' + x.q).join(', '));
+
+// Correspondance par fin de nom : bow tie pasta = pâtes, mais chicken broth <> poulet
+T.S.stock = [{ nom: 'pâtes', qte: 200, unite: 'g' }, { nom: 'poulet', qte: 400, unite: 'g' }];
+assert.ok(T.couverture({ ing: [['bow tie pasta', 36, 'g', 'Épicerie']] }).length === 0, 'bow tie pasta couvert par pâtes');
+assert.ok(T.couverture({ ing: [['chicken broth', 200, 'ml', 'Épicerie']] }).length === 1, 'chicken broth non couvert par poulet');
+console.log('ok correspondance par fin de nom');
+
+// Recherche : stock envoyé en anglais, sans sel/eau/huile, sans doublon
+T.S.stock = [{ nom: 'poulet', qte: 1, unite: 'g' }, { nom: 'sel', qte: 1, unite: 'g' }, { nom: 'Tomates', qte: 2, unite: 'pièce' }, { nom: 'riz', qte: 0, unite: 'g' }, { nom: 'basilic frais', qte: 1, unite: '' }];
+assert.strictEqual(JSON.stringify(T.ingredientsRecherche()), JSON.stringify(['chicken', 'tomato', 'basilic frais']));
+console.log('ok ingredients de recherche');
+
+// Appel API : en-tête x-api-key, quota lu, erreurs lisibles (fetch simulé, aucune requête réelle)
+(async () => {
+  let vu;
+  ctx.fetch = async (url, opt) => { vu = { url, opt }; return { ok: true, status: 200, headers: { get: h => (h === 'X-Api-Quota-Left' ? '47.97' : null) }, json: async () => [{ id: 1 }] }; };
+  mem.mescourses_cle_spoonacular = 'CLE_TEST';
+  const rr = await T.spoonacular('/recipes/findByIngredients', { ingredients: 'chicken', number: 2 });
+  assert.ok(vu.url.startsWith('https://api.spoonacular.com/recipes/findByIngredients?ingredients=chicken&number=2'));
+  assert.strictEqual(vu.opt.headers['x-api-key'], 'CLE_TEST'); assert.ok(!vu.url.includes('CLE_TEST'), 'cle jamais dans URL');
+  assert.strictEqual(T.enLigne.quota, 48); assert.strictEqual(JSON.stringify(rr), JSON.stringify([{ id: 1 }]));
+  ctx.fetch = async () => ({ ok: false, status: 402, headers: { get: () => null } });
+  await assert.rejects(() => T.spoonacular('/x', {}), /quota du jour/);
+  delete mem.mescourses_cle_spoonacular;
+  await assert.rejects(() => T.spoonacular('/x', {}), /clé API absente/);
+  assert.ok(!JSON.stringify(mem).includes('CLE_TEST'), 'la cle n\'est pas dans l\'etat exporte');
+  console.log('ok appel API (simulé)');
+  console.log('TOUS LES TESTS PASSENT');
+})().catch(e => { console.error('ECHEC', e.message); process.exit(1); });
+

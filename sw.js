@@ -1,7 +1,7 @@
 'use strict';
 // Cache de l'application pour l'utiliser hors connexion. Les appels aux magasins (Overpass) ne sont pas mis en cache.
-const NOM = 'mescourses-v1';
-const FICHIERS = ['./', 'index.html', 'app.js', 'recettes.js', 'manifest.json', 'icon.svg'];
+const NOM = 'mescourses-v2';
+const FICHIERS = ['./', 'index.html', 'app.js', 'recettes.js', 'dico.js', 'manifest.json', 'icon.svg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(NOM).then(c => c.addAll(FICHIERS))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== NOM).map(k => caches.delete(k))))));
 self.addEventListener('fetch', e => {

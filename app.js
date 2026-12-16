@@ -13,12 +13,13 @@ const RAYON_TYPES = {
 };
 const TYPE_LABEL = { supermarket: 'Supermarché', convenience: 'Supérette', butcher: 'Boucherie', bakery: 'Boulangerie', greengrocer: 'Primeur', seafood: 'Poissonnerie', pet: 'Animalerie', deli: 'Épicerie fine', farm: 'Ferme' };
 const UNITES = ['g', 'ml', 'pièce', 'tranche', 'gousse', 'kg', 'sachet', ''];
-const TITRES = { plats: 'Plats', stock: 'Mon stock', courses: 'Courses', chats: 'Les chats', magasins: 'Magasins' };
+const TITRES = { plats: 'Plats', stock: 'Mon stock', courses: 'Courses', chats: 'Les chats', magasins: 'Magasins', enligne: 'Recettes en ligne' };
+const CLE_KEY = 'mescourses_cle_spoonacular'; // clé API : stockée à part, jamais dans l'export ni dans le code
 
 const defaut = () => ({
   stock: [], plan: [], manuels: [], pris: {},
   chats: [{ nom: 'Croquettes', qte: 0, unite: 'g', parJour: 120 }, { nom: 'Pâtée', qte: 0, unite: 'sachet', parJour: 2 }, { nom: 'Litière', qte: 0, unite: 'kg', parJour: 0.3 }],
-  journal: []
+  perso: [], journal: []
 });
 function charger() { try { return Object.assign(defaut(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { return defaut(); } }
 let S = charger();
@@ -26,11 +27,22 @@ const sauver = () => localStorage.setItem(KEY, JSON.stringify(S));
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().replace(/s$/, '');
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().replace(/oes$/, 'o').replace(/s$/, '');
 const arrondi = n => Math.round(n * 10) / 10;
 const fmt = (q, u) => (q == null ? '' : arrondi(q) + (u ? ' ' + u : ''));
-const estBase = nom => BASE.includes(norm(nom));
-const trouveStock = nom => S.stock.find(i => norm(i.nom) === norm(nom));
+// Nom canonique : le français connu du dictionnaire devient son équivalent anglais, pour que « poulet » et « chicken » correspondent
+const FR2EN = new Map(Object.entries(DICO_FR_EN).map(([fr, en]) => [norm(fr), en]));
+const canon = nom => { const n = norm(nom); return FR2EN.has(n) ? norm(FR2EN.get(n)) : n; };
+const enNom = nom => FR2EN.get(norm(nom)) || nom;
+const BASE_CANON = BASE.map(canon);
+const estBase = nom => BASE_CANON.includes(canon(nom)) || /(^| )(salt|pepper|water|oil)$/.test(canon(nom));
+// Correspondance exacte d'abord ; sinon le nom de l'ingrédient doit FINIR par un article du stock (« bow tie pasta » finit par « pasta »,
+// mais « chicken broth » ne correspond pas à « chicken »)
+const trouveStock = nom => {
+  const c = canon(nom);
+  return S.stock.find(i => canon(i.nom) === c) || S.stock.find(i => { const s = canon(i.nom); return s && c.endsWith(' ' + s); });
+};
+const toutes = () => RECETTES.concat(S.perso || []);
 
 // Quantite disponible pour un ingredient : Infinity si le stock existe mais sans quantite comparable
 function dispo(ing) {
@@ -49,7 +61,7 @@ function couverture(r) {
   return manque;
 }
 function ajouterStock(nom, qte, unite) {
-  const it = S.stock.find(i => norm(i.nom) === norm(nom) && (i.unite || '') === (unite || ''));
+  const it = S.stock.find(i => canon(i.nom) === canon(nom) && (i.unite || '') === (unite || ''));
   if (it) { it.qte = qte == null || it.qte == null ? it.qte ?? qte : arrondi(it.qte + qte); }
   else S.stock.push({ nom, qte, unite: unite || '' });
 }
@@ -58,12 +70,12 @@ function ajouterStock(nom, qte, unite) {
 function calculCourses() {
   const m = new Map();
   const add = (nom, q, u, rayon, extra) => {
-    const key = norm(nom) + '|' + (u || '');
+    const key = canon(nom) + '|' + (u || '');
     const e = m.get(key) || { key, nom, q: 0, u: u || '', rayon, ...extra };
     e.q += q; m.set(key, e);
   };
   for (const id of S.plan) {
-    const r = RECETTES.find(x => x.id === id); if (!r) continue;
+    const r = toutes().find(x => x.id === id); if (!r) continue;
     for (const ing of r.ing) if (!estBase(ing[0])) add(ing[0], ing[1], ing[2], ing[3], { type: 'recette' });
   }
   const liste = [];
@@ -85,7 +97,7 @@ function calculCourses() {
 // ---- Vues
 const VUES = {
   plats() {
-    const rs = RECETTES.map(r => ({ r, m: couverture(r) })).sort((a, b) => a.m.length - b.m.length || a.r.nom.localeCompare(b.r.nom));
+    const rs = toutes().map(r => ({ r, m: couverture(r) })).sort((a, b) => a.m.length - b.m.length || a.r.nom.localeCompare(b.r.nom));
     return `<input id="q" type="search" placeholder="Chercher un plat ou un ingrédient">` + rs.map(({ r, m }) => {
       const au = S.plan.includes(r.id);
       const statut = m.length === 0 ? '<span class="ok">Tout est là</span>' : `<span class="ko">Il manque : ${esc(m.map(x => x[0]).join(', '))}</span>`;
@@ -94,7 +106,7 @@ const VUES = {
         <h3>${esc(r.nom)}</h3><p class="meta">${r.temps} min · ${statut}</p>
         <details><summary>Ingrédients</summary><ul>${lis}</ul></details>
         <div class="btns"><button data-a="menu" data-id="${r.id}" class="${au ? 'on' : ''}">${au ? 'Au menu (retirer)' : 'Ajouter au menu'}</button>
-        <button data-a="mange" data-id="${r.id}">Mangé</button></div></article>`;
+        <button data-a="mange" data-id="${r.id}">Mangé</button>${r.perso ? `<button data-a="suppr-perso" data-id="${r.id}">Supprimer</button>` : ''}</div></article>`;
     }).join('');
   },
   stock() {
@@ -141,8 +153,22 @@ const VUES = {
     return `<p class="meta">Les magasins viennent d'OpenStreetMap. Ta position est envoyée au service Overpass uniquement quand tu appuies sur le bouton. Je ne sais pas ce qu'ils ont en rayon, seulement leur type.</p>
       <div class="btns"><button data-a="geo">Chercher autour de moi (1,2 km)</button></div>
       <div id="geo-res">${rayons.length ? '' : '<p class="vide">Ta liste de courses est vide.</p>'}</div>`;
+  },
+  enligne() {
+    const cle = localStorage.getItem(CLE_KEY) || '';
+    const noms = ingredientsRecherche();
+    const res = enLigne.resultats.map(x => `<article class="carte"><h3>${esc(x.title)}</h3>
+      <p class="meta"><span class="ok">${x.usedIngredientCount} de tes ingrédients</span> · <span class="ko">manque ${x.missedIngredientCount} : ${esc(x.missedIngredients.map(m => m.name).join(', '))}</span></p>
+      <div class="btns"><button data-a="sp-ajouter" data-id="${x.id}">Ajouter à mes plats</button></div></article>`).join('');
+    return `<p class="meta">Recettes en anglais, fournies par <a href="https://spoonacular.com/food-api" target="_blank" rel="noopener">spoonacular.com</a> (50 points par jour en gratuit).
+      Ta clé reste dans ce navigateur. Elle n'est ni envoyée ailleurs qu'à Spoonacular, ni incluse dans l'export.</p>
+      <form data-a="sp-cle" class="form"><input name="cle" type="password" placeholder="Clé API Spoonacular" value="${esc(cle)}" autocomplete="off"><button>Enregistrer</button></form>
+      <p class="meta">Recherche avec ton stock (${noms.length} ingrédient(s) envoyé(s)) : ${esc(noms.join(', ') || 'stock vide')}</p>
+      <div class="btns"><button data-a="sp-chercher" ${cle && noms.length ? '' : 'disabled'}>Chercher des plats avec mon stock</button></div>
+      <p class="meta" id="sp-etat">${esc(enLigne.etat)}</p>${res}`;
   }
 };
+const enLigne = { resultats: [], etat: '', quota: null };
 let vue = 'plats';
 function rendre() {
   $('#titre').textContent = TITRES[vue];
@@ -163,7 +189,7 @@ const avant = () => { snap = JSON.stringify(S); };
 const ACTIONS = {
   menu(el) { const id = el.dataset.id; S.plan = S.plan.includes(id) ? S.plan.filter(x => x !== id) : [...S.plan, id]; sauver(); rendre(); },
   mange(el) {
-    const r = RECETTES.find(x => x.id === el.dataset.id); avant();
+    const r = toutes().find(x => x.id === el.dataset.id); avant();
     for (const ing of r.ing) {
       if (estBase(ing[0])) continue;
       const it = trouveStock(ing[0]);
@@ -197,6 +223,25 @@ const ACTIONS = {
     a.download = 'mescourses-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
   },
   import() { $('#fichier').click(); },
+  async 'sp-chercher'() {
+    const noms = ingredientsRecherche(); enLigne.etat = 'Recherche…'; rendre();
+    try {
+      enLigne.resultats = await spoonacular('/recipes/findByIngredients', { ingredients: noms.join(','), number: 12, ranking: 2, ignorePantry: 'true' });
+      enLigne.etat = enLigne.resultats.length ? `${enLigne.resultats.length} plat(s) trouvé(s). Points restants aujourd'hui : ${enLigne.quota ?? '?'}` : 'Aucun plat trouvé avec ce stock.';
+    } catch (e) { enLigne.resultats = []; enLigne.etat = 'Recherche impossible : ' + e.message; }
+    rendre();
+  },
+  async 'sp-ajouter'(el) {
+    enLigne.etat = 'Ajout en cours…'; rendre();
+    try {
+      const info = await spoonacular(`/recipes/${encodeURIComponent(el.dataset.id)}/information`, {});
+      const r = recetteDepuisSpoonacular(info);
+      S.perso = (S.perso || []).filter(x => x.id !== r.id).concat(r); sauver();
+      enLigne.etat = `« ${r.nom} » ajouté à tes plats (quantités pour 1 personne). Points restants : ${enLigne.quota ?? '?'}`;
+    } catch (e) { enLigne.etat = "Ajout impossible : " + e.message; }
+    rendre();
+  },
+  'suppr-perso'(el) { S.perso = S.perso.filter(x => x.id !== el.dataset.id); S.plan = S.plan.filter(x => x !== el.dataset.id); sauver(); rendre(); },
   geo() {
     const res = $('#geo-res'); res.innerHTML = '<p>Position en cours…</p>';
     if (!navigator.geolocation) { res.innerHTML = '<p class="ko">Géolocalisation indisponible (il faut https ou localhost).</p>'; return; }
@@ -205,6 +250,7 @@ const ACTIONS = {
   }
 };
 const SUBMIT = {
+  'sp-cle'(f) { const c = new FormData(f).get('cle').trim(); if (c) localStorage.setItem(CLE_KEY, c); else localStorage.removeItem(CLE_KEY); enLigne.etat = c ? 'Clé enregistrée.' : 'Clé effacée.'; rendre(); },
   'ajout-stock'(f) { const d = new FormData(f); const q = d.get('qte'); ajouterStock(d.get('nom').trim(), q === '' ? null : parseFloat(q), d.get('unite')); sauver(); rendre(); },
   'ajout-manuel'(f) { const d = new FormData(f); S.manuels.push({ id: 'm' + Date.now(), nom: d.get('nom').trim(), rayon: d.get('rayon') }); sauver(); rendre(); },
   'ajout-chat'(f) { const d = new FormData(f); S.chats.push({ nom: d.get('nom').trim(), qte: 0, unite: d.get('unite').trim(), parJour: 0 }); sauver(); rendre(); }
@@ -224,6 +270,36 @@ function importer(file) {
   const r = new FileReader();
   r.onload = () => { try { const d = JSON.parse(r.result); if (!Array.isArray(d.stock)) throw 0; avant(); S = Object.assign(defaut(), d); sauver(); rendre(); toast('Données importées', true); } catch (x) { toast('Fichier invalide'); } };
   r.readAsText(file);
+}
+
+// ---- Recettes en ligne (Spoonacular). Clé envoyée en en-tête x-api-key (autorisé par CORS, vérifié le 16/12/2026).
+const ingredientsRecherche = () => [...new Set(S.stock.filter(i => !estBase(i.nom) && (i.qte == null || i.qte > 0)).map(i => enNom(i.nom)))].slice(0, 20);
+async function spoonacular(chemin, params) {
+  const cle = localStorage.getItem(CLE_KEY);
+  if (!cle) throw new Error('clé API absente');
+  const r = await fetch('https://api.spoonacular.com' + chemin + '?' + new URLSearchParams(params), { headers: { 'x-api-key': cle } });
+  const q = r.headers.get('X-Api-Quota-Left'); if (q != null) enLigne.quota = arrondi(parseFloat(q));
+  if (!r.ok) throw new Error(r.status === 401 ? 'clé refusée (401)' : r.status === 402 ? 'quota du jour épuisé (402)' : 'erreur HTTP ' + r.status);
+  return r.json();
+}
+function rayonDepuisAllee(aisle) {
+  const a = String(aisle || '').toLowerCase();
+  if (/produce|vegetable|fruit/.test(a)) return 'Fruits & légumes';
+  if (/meat|seafood|fish|poultry/.test(a)) return 'Boucherie / Poisson';
+  if (/milk|egg|dairy|cheese|cream|yogurt/.test(a)) return 'Crèmerie';
+  if (/bakery|bread/.test(a)) return 'Boulangerie';
+  if (/frozen/.test(a)) return 'Surgelés';
+  return 'Épicerie';
+}
+// Transforme une fiche Spoonacular en recette locale pour 1 personne, en unités métriques
+function recetteDepuisSpoonacular(info) {
+  const parts = info.servings > 0 ? info.servings : 1;
+  const ing = (info.extendedIngredients || []).map(e => {
+    const m = e.measures && e.measures.metric ? e.measures.metric : { amount: e.amount, unitShort: e.unit };
+    const unite = (m.unitShort || '').trim();
+    return [e.nameClean || e.name, arrondi((m.amount || 0) / parts), unite === '' ? 'pièce' : unite, rayonDepuisAllee(e.aisle)];
+  }).filter(x => x[1] > 0);
+  return { id: 'sp' + info.id, nom: info.title, temps: info.readyInMinutes || 0, ing, perso: true };
 }
 
 // ---- Magasins proches (OpenStreetMap / Overpass)

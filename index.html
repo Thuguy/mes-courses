@@ -30,7 +30,9 @@
   .vide { color: #55635a; text-align: center; padding: 16px; }
   ul li.ok, ul li.ko { list-style: disc; margin-left: 18px; } details ul { padding-left: 0; margin: 6px 0; }
   #tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: #fff; border-top: 1px solid #ccd5cf; z-index: 3; }
-  #tabs button { flex: 1; border: 0; border-radius: 0; padding: 16px 0; font-size: 14px; } #tabs button.on { background: var(--v); }
+  #tabs button { flex: 1; border: 0; border-radius: 0; padding: 16px 0; font-size: 12.5px; }
+  button[disabled] { opacity: .5; cursor: default; }
+  input[type=password] { flex: 1 1 160px; } #tabs button.on { background: var(--v); }
   #toast { position: fixed; left: 12px; right: 12px; bottom: 84px; background: #1d2a22; color: #fff; padding: 12px; border-radius: 10px; display: none; z-index: 4; }
   #toast.vu { display: block; } #toast button { margin-left: 8px; padding: 4px 10px; }
 </style>
@@ -40,10 +42,11 @@
 <main id="vue"></main>
 <nav id="tabs">
   <button data-v="plats" class="on">Plats</button><button data-v="stock">Stock</button><button data-v="courses">Courses</button>
-  <button data-v="chats">Chats</button><button data-v="magasins">Magasins</button>
+  <button data-v="chats">Chats</button><button data-v="magasins">Magasins</button><button data-v="enligne">En ligne</button>
 </nav>
 <div id="toast"></div>
 <script src="recettes.js"></script>
+<script src="dico.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

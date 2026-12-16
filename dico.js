@@ -20,5 +20,7 @@ const DICO_FR_EN = {
   'chocolat': 'chocolate', 'cacao': 'cocoa', 'levure': 'yeast', 'vin blanc': 'white wine', 'vin rouge': 'red wine',
   'basilic': 'basil', 'persil': 'parsley', 'thym': 'thyme', 'gingembre': 'ginger', 'cumin': 'cumin', 'curry': 'curry', 'paprika': 'paprika',
   'coriandre': 'cilantro', 'menthe': 'mint', 'ciboulette': 'chives', 'romarin': 'rosemary', 'laurier': 'bay leaf', 'cannelle': 'cinnamon', 'vanille': 'vanilla',
-  'piment': 'chili pepper', 'olives': 'olives', 'noix': 'walnut', 'amandes': 'almond', 'cacahuètes': 'peanut', 'noix de coco': 'coconut', 'tofu': 'tofu'
+  'piment': 'chili pepper', 'olives': 'olives', 'noix': 'walnut', 'amandes': 'almond', 'cacahuètes': 'peanut', 'noix de coco': 'coconut', 'tofu': 'tofu',
+  "flocons d'avoine": 'oats', 'merguez': 'merguez sausage', 'pesto': 'pesto', 'gorgonzola': 'gorgonzola', 'galettes de sarrasin': 'buckwheat crepes',
+  'pain à burger': 'hamburger bun'
 };

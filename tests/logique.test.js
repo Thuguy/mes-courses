@@ -13,10 +13,26 @@ const ctx = {
 vm.createContext(ctx);
 // const/let de recettes.js et app.js : on les exporte via un epilogue
 const src = fs.readFileSync(path.join(dir, 'recettes.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'dico.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'app.js'), 'utf8') +
-  '\n;globalThis.T={norm,couverture,calculCourses,ACTIONS,get S(){return S},set S(v){S=v},RECETTES,ajouterStock,canon,estBase,recetteDepuisSpoonacular,rayonDepuisAllee,spoonacular,enLigne,ingredientsRecherche,toutes,parseIngredients,SUBMIT};';
+  '\n;globalThis.RAYONS_TEST=RAYONS;globalThis.UNITES_TEST=UNITES;globalThis.T={norm,couverture,calculCourses,ACTIONS,get S(){return S},set S(v){S=v},RECETTES,ajouterStock,canon,estBase,recetteDepuisSpoonacular,rayonDepuisAllee,spoonacular,enLigne,ingredientsRecherche,toutes,parseIngredients,SUBMIT};';
 vm.runInContext(src, ctx);
 const T = ctx.T;
+T.RAYONS = ctx.RAYONS_TEST;
 
+// ---- Validité de la base de recettes
+{
+  const ids = new Set(), rayons = new Set(ctx.RAYONS_TEST), unites = new Set(ctx.UNITES_TEST);
+  for (const r of T.RECETTES) {
+    assert.ok(!ids.has(r.id), 'id en double ' + r.id); ids.add(r.id);
+    assert.ok(r.nom && r.temps > 0, 'nom/temps ' + r.id);
+    assert.ok(r.ing.length >= 2, '>= 2 ingredients ' + r.id);
+    for (const [n, q, u, ray] of r.ing) {
+      assert.ok(n && q > 0, 'quantite ' + r.id + ' ' + n);
+      assert.ok(unites.has(u), 'unite inconnue ' + u + ' dans ' + r.id);
+      assert.ok(rayons.has(ray), 'rayon inconnu ' + ray + ' dans ' + r.id);
+    }
+  }
+  console.log('ok base de recettes :', T.RECETTES.length, 'recettes valides');
+}
 assert.strictEqual(T.norm('Pâtes'), 'pate');
 assert.strictEqual(T.norm('Oeufs'), T.norm('oeuf'));
 console.log('ok normalisation');

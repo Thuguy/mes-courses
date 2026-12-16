@@ -52,7 +52,13 @@ const possede = m => (S.machines || []).some(x => norm(x) === norm(m));
 const machineOk = r => !r.machine || possede(r.machine);
 const etapesDe = r => r.etapes || (typeof ETAPES !== 'undefined' && ETAPES[r.id]) || [];
 // Dans une étape, {nom d'ingrédient} devient la quantité pour le nombre de personnes choisi (« 100 g », « 3 » pour des pièces, gousses, tranches, sachets)
-const texteEtape = (r, s) => { const L = ings(r); return String(s).replace(/\{([^}]+)\}/g, (m, n) => { const i = L.find(x => x[0] === n); return !i ? m : ['pièce', 'tranche', 'gousse', 'sachet'].includes(i[2]) ? String(arrondi(i[1])) : arrondi(i[1]) + ' ' + i[2]; }); };
+// Images : photo Wikimedia (IMAGES, avec auteur et licence affichés), image Spoonacular (r.image), ou ta propre photo (IndexedDB, voir plus bas)
+const imageHtml = r => {
+  const i = typeof IMAGES !== 'undefined' && IMAGES[r.id];
+  if (r.image) return `<img loading="lazy" src="${esc(r.image)}" alt="${esc(r.nom)}" onerror="this.remove()">`;
+  return i ? `<img loading="lazy" src="${esc(i.u)}" alt="${esc(r.nom)}" onerror="this.parentNode.querySelector('.credit')?.remove();this.remove()"><small class="credit">Photo : <a href="${esc(i.s)}" target="_blank" rel="noopener">${esc(i.a)}</a>, ${esc(i.l)}</small>` : '';
+};
+const texteEtape =(r, s) => { const L = ings(r); return String(s).replace(/\{([^}]+)\}/g, (m, n) => { const i = L.find(x => x[0] === n); return !i ? m : ['pièce', 'tranche', 'gousse', 'sachet'].includes(i[2]) ? String(arrondi(i[1])) : arrondi(i[1]) + ' ' + i[2]; }); };
 
 // ---- Régime : déduit automatiquement des ingrédients (fonctionne aussi pour tes recettes et celles de Spoonacular).
 // Approximatif : seuls les ingrédients listés comptent (pas les bouillons, ni la présure du parmesan ; fromage = végétarien).
@@ -223,11 +229,13 @@ const VUES = {
       const lis = ings(r).map(i => `<li class="${estBase(i[0]) || dispo(i) >= i[1] ? 'ok' : 'ko'}">${esc(i[0])} : ${fmt(i[1], i[2])}</li>`).join('');
       const et = etapesDe(r);
       return `<article class="carte" data-machine="${r.machine ? (machineOk(r) ? 'ok' : 'non') : ''}" data-nom="${esc(norm(r.nom + ' ' + r.ing.map(i => i[0]).join(' ')))}" data-regime="${rg}" data-temps="${r.temps}" data-gluten="${sansGluten(r) ? 'sans' : 'avec'}" data-base="${r.base ? '1' : ''}" data-dessert="${r.dessert ? '1' : ''}">
+        <div class="photo" data-photo="${esc(r.id)}">${imageHtml(r)}</div>
         <h3>${esc(r.nom)}${LABEL_REGIME[rg] ? ` <span class="badge ${rg}">${LABEL_REGIME[rg]}</span>` : ''}${sansGluten(r) ? ' <span class="badge">Sans gluten</span>' : ''}${r.base ? ' <span class="badge base">Fait maison</span>' : ''}${r.dessert ? ' <span class="badge dessert">Dessert</span>' : ''}${r.machine ? ` <span class="badge base">${esc(r.machine)}</span>` : ''}</h3><p class="meta">${r.temps} min · ${statut}</p>
         <details><summary>Ingrédients${fixe(r) ? '' : ' (' + nbPers() + ' pers.)'}</summary><ul>${lis}</ul></details>
         ${et.length ? `<details><summary>Recette</summary><ol>${et.map(x => `<li>${esc(texteEtape(r, x))}</li>`).join('')}</ol></details>` : ''}
         <div class="btns"><button data-a="menu" data-id="${r.id}" class="${au ? 'on' : ''}">${au ? 'Au menu (retirer)' : 'Ajouter au menu'}</button>
-        <button data-a="mange" data-id="${r.id}">${r.produit ? 'Cuisiné (ajoute au stock)' : 'Mangé'}</button>${r.perso ? `<button data-a="suppr-perso" data-id="${r.id}">Supprimer</button>` : ''}</div></article>`;
+        <button data-a="mange" data-id="${r.id}">${r.produit ? 'Cuisiné (ajoute au stock)' : 'Mangé'}</button>${r.perso ? `<button data-a="suppr-perso" data-id="${r.id}">Supprimer</button>` : ''}
+        <label class="btnlabel">Ma photo<input type="file" accept="image/*" data-a="photo" data-id="${esc(r.id)}" hidden></label></div></article>`;
     }).join('');
   },
   stock() {
@@ -283,7 +291,7 @@ const VUES = {
   enligne() {
     const cle = localStorage.getItem(CLE_KEY) || '';
     const noms = ingredientsRecherche();
-    const res = enLigne.resultats.map(x => `<article class="carte"><h3>${esc(x.title)}</h3>
+    const res = enLigne.resultats.map(x => `<article class="carte">${/^https:\/\//.test(x.image || '') ? `<div class="photo"><img loading="lazy" src="${esc(x.image)}" alt="${esc(x.title)}" onerror="this.remove()"></div>` : ''}<h3>${esc(x.title)}</h3>
       <p class="meta"><span class="ok">${x.usedIngredientCount} de tes ingrédients</span> · <span class="ko">manque ${x.missedIngredientCount} : ${esc(x.missedIngredients.map(m => m.name).join(', '))}</span></p>
       <div class="btns"><button data-a="sp-ajouter" data-id="${x.id}">Ajouter à mes plats</button></div></article>`).join('');
     return `<p class="meta">Recettes en anglais, fournies par <a href="https://spoonacular.com/food-api" target="_blank" rel="noopener">spoonacular.com</a> (50 points par jour en gratuit).
@@ -300,7 +308,25 @@ function rendre() {
   $('#titre').textContent = TITRES[vue];
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === vue));
   $('#vue').innerHTML = VUES[vue]();
-  if (vue === 'plats') appliquerFiltres();
+  if (vue === 'plats') { appliquerFiltres(); chargerPhotos(); }
+}
+// Tes photos : réduites à 480 px et gardées dans IndexedDB sur cet appareil (jamais envoyées, absentes de l'export)
+const photoDB = () => new Promise((ok, ko) => { const q = indexedDB.open('mescourses_photos', 1); q.onupgradeneeded = () => q.result.createObjectStore('p'); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); });
+const photoOp = async (mode, f) => { const db = await photoDB(); return new Promise((ok, ko) => { const t = db.transaction('p', mode); const r = f(t.objectStore('p')); t.oncomplete = () => ok(r.result); t.onerror = () => ko(t.error); }); };
+async function chargerPhotos() {
+  if (typeof indexedDB === 'undefined') return;
+  for (const d of document.querySelectorAll('.photo[data-photo]')) {
+    try {
+      const b = await photoOp('readonly', s => s.get(d.dataset.photo));
+      if (b) d.innerHTML = `<img src="${URL.createObjectURL(b)}" alt=""><button data-a="photo-suppr" data-id="${esc(d.dataset.photo)}">Retirer ma photo</button>`;
+    } catch (e) { return; }
+  }
+}
+async function reduirePhoto(file) {
+  const bmp = await createImageBitmap(file), k = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.8));
 }
 // Masque les plats selon la recherche et le filtre de régime (sans recréer la liste, pour garder le focus du champ)
 function appliquerFiltres() {
@@ -346,6 +372,13 @@ const ACTIONS = {
     const nouveaux = semaine.ids.concat(semaine.desserts).filter(id => !S.plan.includes(id)); S.plan = S.plan.concat(nouveaux); sauver(); rendre();
     toast(nouveaux.length + ' plat(s) ajouté(s) à ton menu : voir l\'onglet Courses');
   },
+  async photo(el) {
+    const f = el.files && el.files[0]; if (!f) return;
+    try { const b = await reduirePhoto(f); await photoOp('readwrite', s => s.put(b, el.dataset.id)); toast('Photo enregistrée sur cet appareil'); }
+    catch (e) { toast('Photo impossible : ' + e.message); }
+    rendre();
+  },
+  async 'photo-suppr'(el) { try { await photoOp('readwrite', s => s.delete(el.dataset.id)); } catch (e) {} rendre(); },
   'suppr-machine'(el) { S.machines.splice(el.dataset.i, 1); sauver(); rendre(); },
   menu(el) { const id = el.dataset.id; S.plan = S.plan.includes(id) ? S.plan.filter(x => x !== id) : [...S.plan, id]; sauver(); rendre(); },
   mange(el) {
@@ -453,7 +486,7 @@ const SUBMIT = {
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (el && !['INPUT', 'FORM', 'SELECT'].includes(el.tagName) && ACTIONS[el.dataset.a]) ACTIONS[el.dataset.a](el); });
 document.addEventListener('change', e => {
   const el = e.target; if (!el.dataset.a) { if (el.id === 'fichier' && el.files[0]) importer(el.files[0]); return; }
-  if (el.type === 'checkbox' || el.type === 'number' || el.tagName === 'SELECT') ACTIONS[el.dataset.a]?.(el);
+  if (el.type === 'checkbox' || el.type === 'number' || el.type === 'file' || el.tagName === 'SELECT') ACTIONS[el.dataset.a]?.(el);
 });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; SUBMIT[f.dataset.a]?.(f); });
 document.addEventListener('input', e => {
@@ -496,7 +529,7 @@ function recetteDepuisSpoonacular(info) {
   // Étapes en anglais : analyzedInstructions si présent, sinon le texte « instructions » sans balises HTML
   let etapes = [].concat(...(info.analyzedInstructions || []).map(g => (g.steps || []).map(s => String(s.step || '').trim()))).filter(Boolean);
   if (!etapes.length && info.instructions) etapes = String(info.instructions).replace(/<\/(li|p)>/gi, '\n').replace(/<[^>]*>/g, '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
-  return { id: 'sp' + info.id, nom: info.title, temps: info.readyInMinutes || 0, ing, perso: true, ...(etapes.length ? { etapes } : {}) };
+  return { id: 'sp' + info.id, nom: info.title, temps: info.readyInMinutes || 0, ing, perso: true, ...(etapes.length ? { etapes } : {}), ...(/^https:\/\//.test(info.image || '') ? { image: info.image } : {}) };
 }
 
 // ---- Magasins proches (OpenStreetMap / Overpass)

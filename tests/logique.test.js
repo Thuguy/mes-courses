@@ -12,8 +12,8 @@ const ctx = {
 };
 vm.createContext(ctx);
 // const/let de recettes.js et app.js : on les exporte via un epilogue
-const src = fs.readFileSync(path.join(dir, 'recettes.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'dico.js'), 'utf8') + '\n' + ['etapes.js', 'etapes_a.js', 'etapes_b.js', 'etapes_c.js', 'etapes_d.js'].map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n') + '\n' + fs.readFileSync(path.join(dir, 'app.js'), 'utf8') +
-  '\n;globalThis.RAYONS_TEST=RAYONS;globalThis.UNITES_TEST=UNITES;globalThis.T={norm,couverture,calculCourses,ACTIONS,get S(){return S},set S(v){S=v},RECETTES,ajouterStock,canon,estBase,recetteDepuisSpoonacular,rayonDepuisAllee,spoonacular,enLigne,ingredientsRecherche,toutes,parseIngredients,SUBMIT,regime,sansGluten,etapesDe,machineOk,proposerSemaine,penalites,profil,remplacer,proposerDesserts,ETAPES};';
+const src = fs.readFileSync(path.join(dir, 'recettes.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'dico.js'), 'utf8') + '\n' + ['etapes.js', 'etapes_a.js', 'etapes_b.js', 'etapes_c.js', 'etapes_d.js', 'images.js'].map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n') + '\n' + fs.readFileSync(path.join(dir, 'app.js'), 'utf8') +
+  '\n;globalThis.RAYONS_TEST=RAYONS;globalThis.UNITES_TEST=UNITES;globalThis.T={norm,couverture,calculCourses,ACTIONS,get S(){return S},set S(v){S=v},RECETTES,ajouterStock,canon,estBase,recetteDepuisSpoonacular,rayonDepuisAllee,spoonacular,enLigne,ingredientsRecherche,toutes,parseIngredients,SUBMIT,regime,sansGluten,etapesDe,machineOk,proposerSemaine,penalites,profil,remplacer,proposerDesserts,ETAPES,IMAGES,imageHtml};';
 vm.runInContext(src, ctx);
 const T = ctx.T;
 T.RAYONS = ctx.RAYONS_TEST;
@@ -239,6 +239,21 @@ console.log('ok recette perso');
   const sp2 = T.recetteDepuisSpoonacular({ id: 8, title: 'Y', servings: 1, extendedIngredients: [], instructions: '<ol><li>Mix.</li><li>Bake.</li></ol>' });
   assert.deepStrictEqual(JSON.parse(JSON.stringify(sp2.etapes)), ['Mix.', 'Bake.']);
   console.log('ok étapes Spoonacular');
+}
+// ---- Images : chaque photo a un auteur, une licence libre et une page source ; chaque id existe
+{
+  const ok = /^(CC0|Public domain|CC BY(-SA)? [0-9.]+)/;
+  const ids = Object.keys(T.IMAGES); assert.ok(ids.length >= 40, 'images : ' + ids.length);
+  for (const id of ids) {
+    const i = T.IMAGES[id];
+    assert.ok(T.RECETTES.some(r => r.id === id), 'image orpheline ' + id);
+    assert.ok(/^https:\/\/(thumb|upload)\.wikimedia\.org\//.test(i.u), 'url ' + id);
+    assert.ok(ok.test(i.l), 'licence ' + id + ' ' + i.l); assert.ok(i.a && /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/.test(i.s), 'credit ' + id);
+  }
+  const h = T.imageHtml(T.RECETTES.find(r => r.id === 'r2')); assert.ok(h.includes('<img') && h.includes('Javier Somoza') && h.includes('CC BY-SA 4.0'), 'credit affiche');
+  assert.strictEqual(T.imageHtml(T.RECETTES.find(r => r.id === 'r1')), '');
+  assert.ok(T.imageHtml({ id: 'x', nom: 'a<b', image: 'https://img.spoonacular.com/a.jpg' }).includes('&lt;'));
+  console.log('ok images :', ids.length, 'photos libres avec crédit');
 }
 (async () => {
   let vu;

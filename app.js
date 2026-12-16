@@ -19,7 +19,7 @@ const CLE_KEY = 'mescourses_cle_spoonacular'; // clé API : stockée à part, ja
 const defaut = () => ({
   stock: [], plan: [], manuels: [], pris: {},
   chats: [{ nom: 'Croquettes', qte: 0, unite: 'g', parJour: 120 }, { nom: 'Pâtée', qte: 0, unite: 'sachet', parJour: 2 }, { nom: 'Litière', qte: 0, unite: 'kg', parJour: 0.3 }],
-  perso: [], journal: []
+  perso: [], journal: [], personnes: 1, machines: []
 });
 function charger() { try { return Object.assign(defaut(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { return defaut(); } }
 let S = charger();
@@ -43,6 +43,14 @@ const trouveStock = nom => {
   return S.stock.find(i => canon(i.nom) === c) || S.stock.find(i => { const s = canon(i.nom); return s && c.endsWith(' ' + s); });
 };
 const toutes = () => RECETTES.concat(S.perso || []);
+// Nombre de personnes : les quantités des recettes (pour 1 personne) sont multipliées, sauf les lots (« 4 parts », « 2 repas ») et les bases maison
+const nbPers = () => Math.min(8, Math.max(1, Math.round(S.personnes) || 1));
+const fixe = r => !!r.base || /\(\d+( repas| portions?| parts?)?\)/.test(r.nom);
+const ings = r => { const k = fixe(r) ? 1 : nbPers(); return k === 1 ? r.ing : r.ing.map(i => [i[0], Math.round(i[1] * k * 100) / 100, i[2], i[3]]); };
+// Machines possédées : une recette qui en demande une n'est proposée que si elle est dans « Mes machines »
+const possede = m => (S.machines || []).some(x => norm(x) === norm(m));
+const machineOk = r => !r.machine || possede(r.machine);
+const etapesDe = r => r.etapes || (typeof ETAPES !== 'undefined' && ETAPES[r.id]) || [];
 
 // ---- Régime : déduit automatiquement des ingrédients (fonctionne aussi pour tes recettes et celles de Spoonacular).
 // Approximatif : seuls les ingrédients listés comptent (pas les bouillons, ni la présure du parmesan ; fromage = végétarien).
@@ -78,7 +86,7 @@ function dispo(ing) {
 }
 function couverture(r) {
   const manque = [];
-  for (const ing of r.ing) {
+  for (const ing of ings(r)) {
     if (estBase(ing[0])) continue;
     const m = ing[1] - dispo(ing);
     if (m > 0) manque.push([ing[0], m, ing[2], ing[3]]);
@@ -101,7 +109,7 @@ function calculCourses() {
   };
   for (const id of S.plan) {
     const r = toutes().find(x => x.id === id); if (!r) continue;
-    for (const ing of r.ing) if (!estBase(ing[0])) add(ing[0], ing[1], ing[2], ing[3], { type: 'recette' });
+    for (const ing of ings(r)) if (!estBase(ing[0])) add(ing[0], ing[1], ing[2], ing[3], { type: 'recette' });
   }
   const liste = [];
   for (const e of m.values()) {
@@ -119,6 +127,70 @@ function calculCourses() {
   return liste;
 }
 
+// ---- Semaine équilibrée : propose n dîners en variant les protéines et les féculents
+const pre = l => new RegExp('(^| )(' + l.join('|') + ')');
+const RE_PROT = [['poisson', pre(['saumon', 'thon', 'cabillaud', 'crevette', 'poisson', 'anchoi'])], ['rouge', pre(['boeuf', 'steak', 'agneau', 'porc', 'merguez', 'veau', 'viande'])],
+  ['charcuterie', pre(['jambon', 'lardon', 'saucisse', 'chorizo', 'bacon'])], ['blanche', pre(['poulet', 'dinde', 'canard', 'cuisse de poulet', 'pilon'])],
+  ['legumineuse', pre(['pois chiche', 'lentille', 'haricots? rouge', 'tofu', 'falafel'])], ['oeuf', pre(['oeuf'])]];
+const RE_FECULENT = [['pain', pre(['pain', 'tortilla', 'galette', 'pate brisee', 'pate a pizza', 'bun', 'wrap'])], ['pates', pre(['pate', 'spaghetti', 'nouille', 'gnocchi', 'lasagn', 'vermicelle'])],
+  ['riz', pre(['riz'])], ['pdt', pre(['pomme de terre', 'patate'])], ['cereale', pre(['semoule', 'couscous', 'quinoa', 'boulgour', 'bulgur'])]];
+function profil(r) {
+  const noms = r.ing.map(i => norm(i[0]));
+  const prot = (RE_PROT.find(([, re]) => noms.some(n => re.test(n))) || ['autre'])[0];
+  const fec = (RE_FECULENT.find(([, re]) => noms.some(n => re.test(n))) || ['aucun'])[0];
+  return { prot, fec, veg: regime(r) !== 'viande', long: r.temps > 45 };
+}
+const candidatsSemaine = o => toutes().filter(r => !r.base && !r.dessert && machineOk(r) && (!o.tempsMax || r.temps <= o.tempsMax)
+  && (o.regime !== 'vegetarien' || regime(r) !== 'viande') && (o.regime !== 'vegan' || regime(r) === 'vegan') && (!o.gluten || sansGluten(r)));
+// Nombre de contraintes non respectées (0 = semaine parfaitement équilibrée)
+function penalites(rs, o) {
+  const ps = rs.map(profil), cnt = f => ps.filter(f).length;
+  let p = 0;
+  if (o.regime === 'tous') { p += Math.max(0, Math.min(2, Math.floor(rs.length / 3)) - cnt(x => x.prot === 'poisson')); p += Math.max(0, Math.min(2, Math.floor(rs.length / 3)) - cnt(x => x.veg)); }
+  p += Math.max(0, cnt(x => x.prot === 'rouge') - 2) + Math.max(0, cnt(x => x.prot === 'charcuterie') - 2) + Math.max(0, cnt(x => x.long) - 2);
+  for (const f of ['pates', 'riz', 'pdt', 'cereale', 'pain']) p += Math.max(0, cnt(x => x.fec === f) - 2);
+  for (let i = 1; i < ps.length; i++) if (ps[i].prot !== 'autre' && ps[i].prot === ps[i - 1].prot) p++;
+  return p;
+}
+const mel = (a, rand) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function proposerSemaine(o, rand = Math.random) {
+  const c = candidatsSemaine(o), n = Math.min(o.n, c.length); if (!n) return [];
+  const manque = new Map(c.map(r => [r.id, couverture(r).length]));
+  let meilleur = null, mp = Infinity;
+  for (let essai = 0; essai < 300 && mp > 0.5; essai++) {
+    const rs = mel(c, rand).slice(0, n);
+    const sc = penalites(rs, o) + rs.reduce((t, r) => t + manque.get(r.id), 0) * 0.01;
+    if (sc < mp) { mp = sc; meilleur = rs; }
+  }
+  return meilleur.map(r => r.id);
+}
+// Remplace un plat par celui qui garde la semaine la mieux équilibrée (au hasard parmi les ex aequo)
+function remplacer(ids, i, o, rand = Math.random) {
+  const rs = ids.map(id => toutes().find(r => r.id === id));
+  const c = mel(candidatsSemaine(o).filter(r => !ids.includes(r.id)), rand);
+  let b = null, bp = Infinity;
+  for (const r of c) { const t = rs.slice(); t[i] = r; const p = penalites(t, o); if (p < bp) { bp = p; b = r; } }
+  return b ? b.id : ids[i];
+}
+const aFruit = pre(['pomme', 'banane', 'fraise', 'orange', 'fruit', 'poire']);
+function proposerDesserts(o, rand = Math.random) {
+  const c = toutes().filter(r => r.dessert && machineOk(r) && (o.regime !== 'vegan' || regime(r) === 'vegan') && (!o.gluten || sansGluten(r)));
+  const fruits = c.filter(r => r.ing.some(i => aFruit.test(norm(i[0])))), autres = c.filter(r => !fruits.includes(r));
+  const res = [];
+  if (fruits.length) res.push(mel(fruits, rand)[0].id);
+  const reste = mel(c.filter(r => !res.includes(r.id)), rand); if (reste.length) res.push(reste[0].id);
+  return res;
+}
+const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+const LABEL_PROT = { poisson: 'poisson', rouge: 'viande rouge', charcuterie: 'charcuterie', blanche: 'volaille', legumineuse: 'légumineuses', oeuf: 'oeufs', autre: 'autre' };
+const semaine = { ids: [], desserts: [], o: { n: 7, regime: 'tous', gluten: false, tempsMax: 0, desserts: true } };
+const recette = id => toutes().find(r => r.id === id);
+function bilan(ids) {
+  const ps = ids.map(id => profil(recette(id))), cnt = f => ps.filter(f).length, t = [];
+  for (const k of Object.keys(LABEL_PROT)) { const n = cnt(x => x.prot === k); if (n) t.push(`${n} ${LABEL_PROT[k]}`); }
+  return `${t.join(', ')} ; ${cnt(x => x.veg)} sans viande ni poisson ; ${ids.reduce((s, id) => s + recette(id).temps, 0)} min de cuisine au total`;
+}
+
 // ---- Vues
 const VUES = {
   plats() {
@@ -126,17 +198,32 @@ const VUES = {
     const formulaire = `<details class="carte"><summary><b>Ajouter ma recette</b></summary>
       <form data-a="ajout-recette" class="form" style="margin-top:10px"><input name="nom" placeholder="Nom du plat" required><input name="temps" type="number" min="0" placeholder="Min">
       <textarea name="ing" rows="6" required placeholder="Un ingrédient par ligne, pour 1 personne :&#10;200 g pâtes&#10;2 oeufs&#10;100 ml crème fraîche&#10;sel"></textarea>
+      <textarea name="etapes" rows="4" placeholder="Étapes (une par ligne, facultatif)"></textarea>
+      <input name="machine" list="machines" placeholder="Machine nécessaire (facultatif)">
       <button>Enregistrer la recette</button></form></details>`;
-    const chips = [['tous', 'Tous'], ['vegetarien', 'Végétarien'], ['vegan', 'Vegan'], ['sansgluten', 'Sans gluten'], ['dessert', 'Dessert'], ['base', 'Fait maison'], ['rapide', 'Rapide (20 min)']]
+    const pers = `<div class="pers"><span>Nombre de personnes</span><button data-a="pers" data-d="-1" aria-label="Moins">−</button><b id="nbp">${nbPers()}</b><button data-a="pers" data-d="1" aria-label="Plus">+</button></div>`;
+    const o = semaine.o, sel = (nom, vals) => `<select data-a="sem-opt" data-o="${nom}">${vals.map(([v, l]) => `<option value="${v}" ${String(o[nom]) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    const lignes = semaine.ids.map((id, i) => { const r = recette(id), p = profil(r);
+      return `<li><span class="nom"><b>${JOURS[i % 7]}</b> : ${esc(r.nom)} <small>${r.temps} min · ${LABEL_PROT[p.prot]}</small></span><button data-a="sem-remplacer" data-i="${i}" aria-label="Changer">↻</button></li>`; }).join('');
+    const des = semaine.desserts.map((id, i) => `<li><span class="nom">Dessert : ${esc(recette(id).nom)}</span><button data-a="sem-remplacer-d" data-i="${i}" aria-label="Changer">↻</button></li>`).join('');
+    const planif = `<details class="carte" ${semaine.ids.length ? 'open' : ''}><summary><b>Proposer ma semaine</b></summary>
+      <div class="btns" style="margin-top:10px">${sel('n', [3, 4, 5, 6, 7].map(n => [n, n + ' dîners']))}${sel('regime', [['tous', 'Tout'], ['vegetarien', 'Végétarien'], ['vegan', 'Vegan']])}
+      ${sel('gluten', [[false, 'Avec gluten'], [true, 'Sans gluten']])}${sel('tempsMax', [[0, 'Tous temps'], [30, '30 min max']])}${sel('desserts', [[true, 'Avec desserts'], [false, 'Sans dessert']])}</div>
+      <div class="btns"><button data-a="sem-generer">${semaine.ids.length ? 'Relancer' : 'Proposer'}</button></div>
+      ${semaine.ids.length ? `<ul class="liste">${lignes}${des}</ul><p class="meta">${esc(bilan(semaine.ids))}</p><div class="btns"><button data-a="sem-ajouter">Ajouter à mon menu</button></div>` : ''}</details>`;
+    const dl = `<datalist id="machines">${MACHINES.map(m => `<option value="${esc(m)}">`).join('')}</datalist>`;
+    const chips = [['tous', 'Tous'], ['vegetarien', 'Végétarien'], ['vegan', 'Vegan'], ['sansgluten', 'Sans gluten'], ['dessert', 'Dessert'], ['base', 'Fait maison'], ['machine', 'Mes machines'], ['rapide', 'Rapide (20 min)']]
       .map(([v, l]) => `<button data-a="filtre" data-v="${v}" class="chip ${filtreRegime === v ? 'on' : ''}">${l}</button>`).join('');
-    return formulaire + `<input id="q" type="search" placeholder="Chercher un plat ou un ingrédient" value="${esc(recherche)}"><div class="btns chips">${chips}</div>` + rs.map(({ r, m }) => {
+    return dl + pers + planif + formulaire + `<input id="q" type="search" placeholder="Chercher un plat ou un ingrédient" value="${esc(recherche)}"><div class="btns chips">${chips}</div>` + rs.map(({ r, m }) => {
       const rg = regime(r);
       const au = S.plan.includes(r.id);
       const statut = m.length === 0 ? '<span class="ok">Tout est là</span>' : `<span class="ko">Il manque : ${esc(m.map(x => x[0]).join(', '))}</span>`;
-      const lis = r.ing.map(i => `<li class="${estBase(i[0]) || dispo(i) >= i[1] ? 'ok' : 'ko'}">${esc(i[0])} : ${fmt(i[1], i[2])}</li>`).join('');
-      return `<article class="carte" data-nom="${esc(norm(r.nom + ' ' + r.ing.map(i => i[0]).join(' ')))}" data-regime="${rg}" data-temps="${r.temps}" data-gluten="${sansGluten(r) ? 'sans' : 'avec'}" data-base="${r.base ? '1' : ''}" data-dessert="${r.dessert ? '1' : ''}">
-        <h3>${esc(r.nom)}${LABEL_REGIME[rg] ? ` <span class="badge ${rg}">${LABEL_REGIME[rg]}</span>` : ''}${sansGluten(r) ? ' <span class="badge">Sans gluten</span>' : ''}${r.base ? ' <span class="badge base">Fait maison</span>' : ''}${r.dessert ? ' <span class="badge dessert">Dessert</span>' : ''}</h3><p class="meta">${r.temps} min · ${statut}</p>
-        <details><summary>Ingrédients</summary><ul>${lis}</ul></details>
+      const lis = ings(r).map(i => `<li class="${estBase(i[0]) || dispo(i) >= i[1] ? 'ok' : 'ko'}">${esc(i[0])} : ${fmt(i[1], i[2])}</li>`).join('');
+      const et = etapesDe(r);
+      return `<article class="carte" data-machine="${r.machine ? (machineOk(r) ? 'ok' : 'non') : ''}" data-nom="${esc(norm(r.nom + ' ' + r.ing.map(i => i[0]).join(' ')))}" data-regime="${rg}" data-temps="${r.temps}" data-gluten="${sansGluten(r) ? 'sans' : 'avec'}" data-base="${r.base ? '1' : ''}" data-dessert="${r.dessert ? '1' : ''}">
+        <h3>${esc(r.nom)}${LABEL_REGIME[rg] ? ` <span class="badge ${rg}">${LABEL_REGIME[rg]}</span>` : ''}${sansGluten(r) ? ' <span class="badge">Sans gluten</span>' : ''}${r.base ? ' <span class="badge base">Fait maison</span>' : ''}${r.dessert ? ' <span class="badge dessert">Dessert</span>' : ''}${r.machine ? ` <span class="badge base">${esc(r.machine)}</span>` : ''}</h3><p class="meta">${r.temps} min · ${statut}</p>
+        <details><summary>Ingrédients${fixe(r) ? '' : ' (' + nbPers() + ' pers.)'}</summary><ul>${lis}</ul></details>
+        ${et.length ? `<details><summary>Recette</summary><ol>${et.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>` : ''}
         <div class="btns"><button data-a="menu" data-id="${r.id}" class="${au ? 'on' : ''}">${au ? 'Au menu (retirer)' : 'Ajouter au menu'}</button>
         <button data-a="mange" data-id="${r.id}">${r.produit ? 'Cuisiné (ajoute au stock)' : 'Mangé'}</button>${r.perso ? `<button data-a="suppr-perso" data-id="${r.id}">Supprimer</button>` : ''}</div></article>`;
     }).join('');
@@ -153,6 +240,11 @@ const VUES = {
       <input name="qte" type="number" step="any" min="0" placeholder="Qté"><select name="unite">${opts}</select><button>Ajouter</button></form>
       <datalist id="ings">${[...new Set(RECETTES.flatMap(r => r.ing.map(i => i[0])))].map(n => `<option value="${esc(n)}">`).join('')}</datalist>
       <ul class="liste">${l || '<li class="vide">Stock vide : ajoute ce que tu as chez toi.</li>'}</ul>
+      <h3>Mes machines</h3>
+      <p class="meta">Les recettes qui demandent une machine n'apparaissent que si tu l'as ajoutée ici (${toutes().filter(r => r.machine && machineOk(r)).length} recette(s) débloquée(s)).</p>
+      <ul class="liste">${(S.machines || []).map((m, i) => `<li><span class="nom">${esc(m)}</span><button data-a="suppr-machine" data-i="${i}" aria-label="Retirer">×</button></li>`).join('')}</ul>
+      <form data-a="ajout-machine" class="form"><input name="nom" list="machines" placeholder="Easy Soup, gaufrier..." required><button>Ajouter</button></form>
+      <datalist id="machines">${MACHINES.map(m => `<option value="${esc(m)}">`).join('')}</datalist>
       <div class="btns"><button data-a="export">Exporter mes données</button><button data-a="import">Importer</button></div>
       <input id="fichier" type="file" accept="application/json" hidden>`;
   },
@@ -216,8 +308,9 @@ function appliquerFiltres() {
     const rg = c.dataset.regime;
     const okRegime = filtreRegime === 'tous' || (filtreRegime === 'vegetarien' && rg !== 'viande') || (filtreRegime === 'vegan' && rg === 'vegan')
       || (filtreRegime === 'sansgluten' && c.dataset.gluten === 'sans') || (filtreRegime === 'base' && c.dataset.base === '1') || (filtreRegime === 'dessert' && c.dataset.dessert === '1')
-      || (filtreRegime === 'rapide' && +c.dataset.temps <= 20);
-    c.hidden = !(okRecherche && okRegime);
+      || filtreRegime === 'machine' || (filtreRegime === 'rapide' && +c.dataset.temps <= 20);
+    const okMachine = c.dataset.machine !== 'non' && (filtreRegime !== 'machine' || c.dataset.machine === 'ok');
+    c.hidden = !(okRecherche && okRegime && okMachine);
   });
 }
 
@@ -233,10 +326,29 @@ const avant = () => { snap = JSON.stringify(S); };
 // ---- Actions
 const ACTIONS = {
   filtre(el) { filtreRegime = el.dataset.v; document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.v === filtreRegime)); appliquerFiltres(); },
+  pers(el) { S.personnes = Math.min(8, Math.max(1, nbPers() + parseInt(el.dataset.d))); sauver(); rendre(); },
+  'sem-opt'(el) {
+    const k = el.dataset.o, v = el.value; semaine.o[k] = k === 'regime' ? v : k === 'n' || k === 'tempsMax' ? parseInt(v) : v === 'true';
+    semaine.ids = []; semaine.desserts = []; rendre();
+  },
+  'sem-generer'() {
+    semaine.ids = proposerSemaine(semaine.o); semaine.desserts = semaine.o.desserts ? proposerDesserts(semaine.o) : [];
+    if (!semaine.ids.length) toast('Aucun plat ne correspond à ces critères'); rendre();
+  },
+  'sem-remplacer'(el) { const i = +el.dataset.i; semaine.ids[i] = remplacer(semaine.ids, i, semaine.o); rendre(); },
+  'sem-remplacer-d'(el) {
+    const i = +el.dataset.i, c = toutes().filter(r => r.dessert && machineOk(r) && !semaine.desserts.includes(r.id) && (!semaine.o.gluten || sansGluten(r)) && (semaine.o.regime !== 'vegan' || regime(r) === 'vegan'));
+    if (c.length) semaine.desserts[i] = c[Math.floor(Math.random() * c.length)].id; rendre();
+  },
+  'sem-ajouter'() {
+    const nouveaux = semaine.ids.concat(semaine.desserts).filter(id => !S.plan.includes(id)); S.plan = S.plan.concat(nouveaux); sauver(); rendre();
+    toast(nouveaux.length + ' plat(s) ajouté(s) à ton menu : voir l\'onglet Courses');
+  },
+  'suppr-machine'(el) { S.machines.splice(el.dataset.i, 1); sauver(); rendre(); },
   menu(el) { const id = el.dataset.id; S.plan = S.plan.includes(id) ? S.plan.filter(x => x !== id) : [...S.plan, id]; sauver(); rendre(); },
   mange(el) {
     const r = toutes().find(x => x.id === el.dataset.id); avant();
-    for (const ing of r.ing) {
+    for (const ing of ings(r)) {
       if (estBase(ing[0])) continue;
       const it = trouveStock(ing[0]);
       if (it && it.qte != null && it.unite === ing[2]) { it.qte = arrondi(it.qte - ing[1]); if (it.qte <= 0) S.stock.splice(S.stock.indexOf(it), 1); }
@@ -322,18 +434,24 @@ const SUBMIT = {
   'ajout-recette'(f) {
     const d = new FormData(f); const ing = parseIngredients(d.get('ing'));
     if (!ing.length) { toast('Ajoute au moins un ingrédient'); return; }
-    S.perso = (S.perso || []).concat({ id: 'p' + Date.now(), nom: d.get('nom').trim(), temps: parseInt(d.get('temps')) || 0, ing, perso: true });
+    const etapes = String(d.get('etapes') || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean), machine = String(d.get('machine') || '').trim();
+    S.perso = (S.perso || []).concat({ id: 'p' + Date.now(), nom: d.get('nom').trim(), temps: parseInt(d.get('temps')) || 0, ing, perso: true, ...(etapes.length ? { etapes } : {}), ...(machine ? { machine } : {}) });
     sauver(); rendre(); toast('Recette ajoutée : ' + d.get('nom').trim());
+  },
+  'ajout-machine'(f) {
+    const n = String(new FormData(f).get('nom')).trim();
+    if (n && !possede(n)) { S.machines = (S.machines || []).concat(MACHINES.find(m => norm(m) === norm(n)) || n); sauver(); }
+    rendre();
   },
   'sp-cle'(f) { const c = new FormData(f).get('cle').trim(); if (c) localStorage.setItem(CLE_KEY, c); else localStorage.removeItem(CLE_KEY); enLigne.etat = c ? 'Clé enregistrée.' : 'Clé effacée.'; rendre(); },
   'ajout-stock'(f) { const d = new FormData(f); const q = d.get('qte'); ajouterStock(d.get('nom').trim(), q === '' ? null : parseFloat(q), d.get('unite')); sauver(); rendre(); },
   'ajout-manuel'(f) { const d = new FormData(f); S.manuels.push({ id: 'm' + Date.now(), nom: d.get('nom').trim(), rayon: d.get('rayon') }); sauver(); rendre(); },
   'ajout-chat'(f) { const d = new FormData(f); S.chats.push({ nom: d.get('nom').trim(), qte: 0, unite: d.get('unite').trim(), parJour: 0 }); sauver(); rendre(); }
 };
-document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (el && !['INPUT', 'FORM'].includes(el.tagName) && ACTIONS[el.dataset.a]) ACTIONS[el.dataset.a](el); });
+document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (el && !['INPUT', 'FORM', 'SELECT'].includes(el.tagName) && ACTIONS[el.dataset.a]) ACTIONS[el.dataset.a](el); });
 document.addEventListener('change', e => {
   const el = e.target; if (!el.dataset.a) { if (el.id === 'fichier' && el.files[0]) importer(el.files[0]); return; }
-  if (el.type === 'checkbox' || el.type === 'number') ACTIONS[el.dataset.a]?.(el);
+  if (el.type === 'checkbox' || el.type === 'number' || el.tagName === 'SELECT') ACTIONS[el.dataset.a]?.(el);
 });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; SUBMIT[f.dataset.a]?.(f); });
 document.addEventListener('input', e => {
@@ -373,7 +491,10 @@ function recetteDepuisSpoonacular(info) {
     const unite = (m.unitShort || '').trim();
     return [e.nameClean || e.name, arrondi((m.amount || 0) / parts), unite === '' ? 'pièce' : unite, rayonDepuisAllee(e.aisle)];
   }).filter(x => x[1] > 0);
-  return { id: 'sp' + info.id, nom: info.title, temps: info.readyInMinutes || 0, ing, perso: true };
+  // Étapes en anglais : analyzedInstructions si présent, sinon le texte « instructions » sans balises HTML
+  let etapes = [].concat(...(info.analyzedInstructions || []).map(g => (g.steps || []).map(s => String(s.step || '').trim()))).filter(Boolean);
+  if (!etapes.length && info.instructions) etapes = String(info.instructions).replace(/<\/(li|p)>/gi, '\n').replace(/<[^>]*>/g, '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  return { id: 'sp' + info.id, nom: info.title, temps: info.readyInMinutes || 0, ing, perso: true, ...(etapes.length ? { etapes } : {}) };
 }
 
 // ---- Magasins proches (OpenStreetMap / Overpass)

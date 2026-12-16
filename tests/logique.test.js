@@ -12,8 +12,8 @@ const ctx = {
 };
 vm.createContext(ctx);
 // const/let de recettes.js et app.js : on les exporte via un epilogue
-const src = fs.readFileSync(path.join(dir, 'recettes.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'dico.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'app.js'), 'utf8') +
-  '\n;globalThis.RAYONS_TEST=RAYONS;globalThis.UNITES_TEST=UNITES;globalThis.T={norm,couverture,calculCourses,ACTIONS,get S(){return S},set S(v){S=v},RECETTES,ajouterStock,canon,estBase,recetteDepuisSpoonacular,rayonDepuisAllee,spoonacular,enLigne,ingredientsRecherche,toutes,parseIngredients,SUBMIT,regime,sansGluten};';
+const src = fs.readFileSync(path.join(dir, 'recettes.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'dico.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'etapes.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'app.js'), 'utf8') +
+  '\n;globalThis.RAYONS_TEST=RAYONS;globalThis.UNITES_TEST=UNITES;globalThis.T={norm,couverture,calculCourses,ACTIONS,get S(){return S},set S(v){S=v},RECETTES,ajouterStock,canon,estBase,recetteDepuisSpoonacular,rayonDepuisAllee,spoonacular,enLigne,ingredientsRecherche,toutes,parseIngredients,SUBMIT,regime,sansGluten,etapesDe,machineOk,proposerSemaine,penalites,profil,remplacer,proposerDesserts,ETAPES};';
 vm.runInContext(src, ctx);
 const T = ctx.T;
 T.RAYONS = ctx.RAYONS_TEST;
@@ -184,6 +184,57 @@ assert.strictEqual(T.S.perso.length, 1); assert.strictEqual(T.S.perso[0].nom, 'M
 console.log('ok recette perso');
 
 // Appel API : en-tête x-api-key, quota lu, erreurs lisibles (fetch simulé, aucune requête réelle)
+// ---- Étapes, personnes, machines, semaine équilibrée
+{
+  for (const r of T.RECETTES) { assert.ok(T.etapesDe(r).length >= 2, 'etapes manquantes ' + r.id); }
+  for (const id of Object.keys(T.ETAPES)) assert.ok(T.RECETTES.some(r => r.id === id), 'etapes orphelines ' + id);
+  console.log('ok étapes pour', T.RECETTES.length, 'recettes');
+
+  T.S.perso = []; T.S.plan = ['r2']; T.S.stock = []; T.S.chats = []; T.S.manuels = []; T.S.machines = [];
+  T.S.personnes = 1; const c1 = T.calculCourses().find(x => x.nom === 'pâtes').q;
+  T.S.personnes = 3; assert.strictEqual(T.calculCourses().find(x => x.nom === 'pâtes').q, c1 * 3);
+  T.S.plan = ['b3']; const q3 = T.calculCourses().find(x => x.nom === 'tomates concassées').q;
+  T.S.personnes = 1; assert.strictEqual(T.calculCourses().find(x => x.nom === 'tomates concassées').q, q3, 'les bases maison ne changent pas');
+  T.S.plan = ['d4']; T.S.personnes = 4; assert.strictEqual(T.calculCourses().find(x => x.nom === 'farine').q, T.RECETTES.find(r => r.id === 'd4').ing.find(i => i[0] === 'farine')[1], 'les lots ne changent pas');
+  T.S.plan = []; T.S.personnes = 1;
+  console.log('ok nombre de personnes');
+
+  assert.ok(!T.toutes().filter(T.machineOk).some(r => r.machine), 'sans machine, aucune recette à machine');
+  T.S.machines = ['easy soup']; const ok = T.toutes().filter(T.machineOk).filter(r => r.machine);
+  assert.ok(ok.length === 6 && ok.every(r => r.machine === 'Easy Soup'), 'Easy Soup débloque ses 6 soupes');
+  T.S.machines = [];
+  assert.ok(!T.proposerSemaine({ n: 7, regime: 'tous', gluten: false, tempsMax: 0 }).some(id => T.RECETTES.find(r => r.id === id).machine), 'la semaine ignore les machines absentes');
+  console.log('ok machines');
+
+  for (const o of [{ n: 7, regime: 'tous' }, { n: 5, regime: 'vegetarien' }, { n: 7, regime: 'vegan' }, { n: 7, regime: 'tous', gluten: true }, { n: 4, regime: 'tous', tempsMax: 30 }]) {
+    let parfait = 0; const N = 60;
+    for (let k = 0; k < N; k++) {
+      const ids = T.proposerSemaine({ tempsMax: 0, gluten: false, ...o });
+      assert.strictEqual(ids.length, o.n); assert.strictEqual(new Set(ids).size, ids.length, 'doublon');
+      const rs = ids.map(id => T.RECETTES.find(r => r.id === id));
+      assert.ok(rs.every(r => !r.dessert && !r.base), 'ni dessert ni base');
+      if (o.regime === 'vegan') assert.ok(rs.every(r => T.regime(r) === 'vegan'));
+      if (o.regime === 'vegetarien') assert.ok(rs.every(r => T.regime(r) !== 'viande'));
+      if (o.gluten) assert.ok(rs.every(T.sansGluten));
+      if (o.tempsMax) assert.ok(rs.every(r => r.temps <= o.tempsMax));
+      if (T.penalites(rs, { ...o }) === 0) parfait++;
+    }
+    assert.ok(parfait >= N * 0.9, JSON.stringify(o) + ' : semaines équilibrées ' + parfait + '/' + N);
+  }
+  const base = T.proposerSemaine({ n: 7, regime: 'tous', gluten: false, tempsMax: 0 });
+  const rs = base.map(id => T.RECETTES.find(r => r.id === id)), ps = rs.map(T.profil);
+  assert.ok(ps.filter(p => p.prot === 'poisson').length >= 2 && ps.filter(p => p.prot === 'rouge').length <= 2, 'poisson >= 2, viande rouge <= 2');
+  const ni = T.remplacer(base, 3, { n: 7, regime: 'tous', gluten: false, tempsMax: 0 }); assert.ok(!base.includes(ni));
+  const d = T.proposerDesserts({ regime: 'tous', gluten: false }); assert.strictEqual(d.length, 2); assert.ok(d.every(id => T.RECETTES.find(r => r.id === id).dessert));
+  console.log('ok semaine équilibrée');
+
+  const sp = T.recetteDepuisSpoonacular({ id: 7, title: 'X', servings: 2, extendedIngredients: [{ name: 'egg', amount: 2, measures: { metric: { amount: 2, unitShort: '' } }, aisle: 'Dairy' }],
+    analyzedInstructions: [{ steps: [{ number: 1, step: 'Boil.' }, { number: 2, step: 'Serve.' }] }] });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(sp.etapes)), ['Boil.', 'Serve.']);
+  const sp2 = T.recetteDepuisSpoonacular({ id: 8, title: 'Y', servings: 1, extendedIngredients: [], instructions: '<ol><li>Mix.</li><li>Bake.</li></ol>' });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(sp2.etapes)), ['Mix.', 'Bake.']);
+  console.log('ok étapes Spoonacular');
+}
 (async () => {
   let vu;
   ctx.fetch = async (url, opt) => { vu = { url, opt }; return { ok: true, status: 200, headers: { get: h => (h === 'X-Api-Quota-Left' ? '47.97' : null) }, json: async () => [{ id: 1 }] }; };

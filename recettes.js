@@ -135,12 +135,26 @@ return [
   { id: 'd13', dessert: true, nom: 'Pommes au four, miel et cannelle', temps: 30, ing: [['pommes', 2, 'pièce', F], ['beurre', 10, 'g', C], ['miel', 10, 'g', E], ['cannelle', 1, 'g', E]] },
   { id: 'd14', dessert: true, nom: 'Glace express banane (bananes congelées)', temps: 10, ing: [['banane', 2, 'pièce', F], ['lait de coco', 50, 'ml', E]] },
   { id: 'd15', dessert: true, nom: 'Pudding de chia', temps: 5, ing: [['graines de chia', 30, 'g', E], ['lait', 200, 'ml', C], ['miel', 10, 'g', E]] },
-  { id: 'd16', dessert: true, nom: 'Gaufres (4)', temps: 25, ing: [['farine', 200, 'g', E], ['oeufs', 2, 'pièce', C], ['lait', 250, 'ml', C], ['beurre', 50, 'g', C], ['sucre', 20, 'g', E], ['levure', 5, 'g', E]] },
+  { id: 'd16', dessert: true, machine: 'Gaufrier', nom: 'Gaufres (4)', temps: 25, ing: [['farine', 200, 'g', E], ['oeufs', 2, 'pièce', C], ['lait', 250, 'ml', C], ['beurre', 50, 'g', C], ['sucre', 20, 'g', E], ['levure', 5, 'g', E]] },
   { id: 'd17', dessert: true, nom: 'Tiramisu (2 portions)', temps: 30, ing: [['mascarpone', 125, 'g', C], ['oeufs', 2, 'pièce', C], ['sucre', 40, 'g', E], ['biscuits à la cuillère', 8, 'pièce', E], ['café', 100, 'ml', E]] },
   { id: 'd18', dessert: true, nom: 'Oranges à la cannelle', temps: 5, ing: [['orange', 2, 'pièce', F], ['cannelle', 1, 'g', E], ['miel', 10, 'g', E]] },
   { id: 'd19', dessert: true, nom: 'Mug cake au chocolat (5 min)', temps: 5, ing: [['farine', 40, 'g', E], ['chocolat', 30, 'g', E], ['oeufs', 1, 'pièce', C], ['lait', 40, 'ml', C], ['sucre', 20, 'g', E]] },
-  { id: 'd20', dessert: true, nom: 'Fromage blanc, fraises et miel', temps: 5, ing: [['fromage blanc', 150, 'g', C], ['fraises', 100, 'g', F], ['miel', 10, 'g', E]] }
+  { id: 'd20', dessert: true, nom: 'Fromage blanc, fraises et miel', temps: 5, ing: [['fromage blanc', 150, 'g', C], ['fraises', 100, 'g', F], ['miel', 10, 'g', E]] },
+  // Recettes qui demandent une machine (champ machine) : visibles seulement si la machine est dans « Mes machines »
+  { id: 's1', machine: 'Easy Soup', nom: 'Velouté de brocoli', temps: 25, ing: [['brocoli', 250, 'g', F], ['pommes de terre', 100, 'g', F], ['oignon', 0.5, 'pièce', F], ['bouillon cube', 1, 'pièce', E], ['crème fraîche', 30, 'g', C]] },
+  { id: 's2', machine: 'Easy Soup', nom: 'Soupe de tomate et basilic', temps: 25, ing: [['tomates', 4, 'pièce', F], ['oignon', 0.5, 'pièce', F], ['pommes de terre', 80, 'g', F], ['basilic', 1, 'pièce', F], ['bouillon cube', 1, 'pièce', E]] },
+  { id: 's3', machine: 'Easy Soup', nom: 'Velouté de courgettes et chèvre', temps: 25, ing: [['courgettes', 2, 'pièce', F], ['pommes de terre', 100, 'g', F], ['fromage de chèvre', 40, 'g', C], ['bouillon cube', 1, 'pièce', E]] },
+  { id: 's4', machine: 'Easy Soup', nom: 'Soupe poireaux et pommes de terre', temps: 25, ing: [['poireau', 2, 'pièce', F], ['pommes de terre', 200, 'g', F], ['bouillon cube', 1, 'pièce', E], ['crème fraîche', 30, 'g', C]] },
+  { id: 's5', machine: 'Easy Soup', nom: 'Soupe de carottes au cumin', temps: 25, ing: [['carottes', 4, 'pièce', F], ['oignon', 0.5, 'pièce', F], ['cumin', 2, 'g', E], ['bouillon cube', 1, 'pièce', E]] },
+  { id: 's6', machine: 'Easy Soup', nom: 'Soupe de petits pois et menthe', temps: 20, ing: [['petits pois surgelés', 250, 'g', S], ['pommes de terre', 100, 'g', F], ['menthe', 1, 'pièce', F], ['bouillon cube', 1, 'pièce', E]] },
+  { id: 'g1', machine: 'Gaufrier', nom: 'Gaufres salées jambon fromage', temps: 25, ing: [['farine', 100, 'g', E], ['oeufs', 1, 'pièce', C], ['lait', 125, 'ml', C], ['jambon', 2, 'tranche', B], ['emmental râpé', 40, 'g', C], ['levure', 3, 'g', E]] },
+  { id: 'g2', machine: 'Gaufrier', nom: 'Croque-gaufre jambon fromage', temps: 10, ing: [['gaufres', 2, 'pièce', P], ['jambon', 1, 'tranche', B], ['emmental râpé', 30, 'g', C]] },
+  { id: 'a1', machine: 'Airfryer', nom: 'Pilons de poulet croustillants et haricots verts', temps: 30, ing: [['pilons de poulet', 3, 'pièce', B], ['haricots verts', 200, 'g', F], ['paprika', 2, 'g', E]] },
+  { id: 'a2', machine: 'Airfryer', nom: 'Frites maison et steak', temps: 30, ing: [['pommes de terre', 300, 'g', F], ['steak', 1, 'pièce', B]] },
+  { id: 'a3', machine: 'Airfryer', nom: 'Légumes rôtis et pois chiches croustillants', temps: 25, ing: [['courgettes', 1, 'pièce', F], ['carottes', 2, 'pièce', F], ['pois chiches', 150, 'g', E], ['paprika', 2, 'g', E]] }
 ];
 })();
 // Ingredients de base, jamais comptes dans les courses ni retires du stock
 const BASE = ['sel', 'poivre', 'huile', 'eau', 'epices'];
+// Machines proposées dans « Mes machines » (tu peux aussi en saisir une autre)
+const MACHINES = ['Easy Soup', 'Gaufrier', 'Airfryer', 'Cookeo', 'Robot multifonction', 'Blender', 'Machine à pain', 'Yaourtière', 'Appareil à raclette', 'Plancha', 'Cuiseur à riz', 'Mixeur plongeant'];

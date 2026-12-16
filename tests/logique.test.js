@@ -13,7 +13,7 @@ const ctx = {
 vm.createContext(ctx);
 // const/let de recettes.js et app.js : on les exporte via un epilogue
 const src = fs.readFileSync(path.join(dir, 'recettes.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'dico.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'app.js'), 'utf8') +
-  '\n;globalThis.T={norm,couverture,calculCourses,ACTIONS,get S(){return S},set S(v){S=v},RECETTES,ajouterStock,canon,estBase,recetteDepuisSpoonacular,rayonDepuisAllee,spoonacular,enLigne,ingredientsRecherche,toutes};';
+  '\n;globalThis.T={norm,couverture,calculCourses,ACTIONS,get S(){return S},set S(v){S=v},RECETTES,ajouterStock,canon,estBase,recetteDepuisSpoonacular,rayonDepuisAllee,spoonacular,enLigne,ingredientsRecherche,toutes,parseIngredients,SUBMIT};';
 vm.runInContext(src, ctx);
 const T = ctx.T;
 
@@ -107,6 +107,18 @@ console.log('ok correspondance par fin de nom');
 T.S.stock = [{ nom: 'poulet', qte: 1, unite: 'g' }, { nom: 'sel', qte: 1, unite: 'g' }, { nom: 'Tomates', qte: 2, unite: 'pièce' }, { nom: 'riz', qte: 0, unite: 'g' }, { nom: 'basilic frais', qte: 1, unite: '' }];
 assert.strictEqual(JSON.stringify(T.ingredientsRecherche()), JSON.stringify(['chicken', 'tomato', 'basilic frais']));
 console.log('ok ingredients de recherche');
+
+// Saisie d'une recette perso
+const J = JSON.stringify;
+const p = T.parseIngredients('200 g pâtes\n2 oeufs\n1,5 kg pommes de terre\n100 cl lait\n3 gousses ail\nsel\n\n2 pommes de terre');
+assert.strictEqual(J(p.map(x => x.slice(0, 3))), J([['pâtes', 200, 'g'], ['oeufs', 2, 'pièce'], ['pommes de terre', 1500, 'g'], ['lait', 1000, 'ml'], ['ail', 3, 'gousse'], ['sel', 1, 'pièce'], ['pommes de terre', 2, 'pièce']]));
+assert.strictEqual(p[0][3], 'Épicerie'); assert.strictEqual(p[1][3], 'Crèmerie', 'rayon deduit des recettes connues');
+T.S.perso = []; T.S.stock = [];
+const form = { dataset: { a: 'ajout-recette' } }; // FormData simulé
+ctx.FormData = class { constructor() {} get(k) { return { nom: ' Mon gratin ', temps: '30', ing: '200 g pâtes\n2 oeufs\nsel' }[k]; } };
+T.SUBMIT['ajout-recette'](form);
+assert.strictEqual(T.S.perso.length, 1); assert.strictEqual(T.S.perso[0].nom, 'Mon gratin'); assert.strictEqual(T.S.perso[0].temps, 30); assert.strictEqual(T.S.perso[0].perso, true);
+console.log('ok recette perso');
 
 // Appel API : en-tête x-api-key, quota lu, erreurs lisibles (fetch simulé, aucune requête réelle)
 (async () => {

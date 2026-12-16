@@ -98,7 +98,11 @@ function calculCourses() {
 const VUES = {
   plats() {
     const rs = toutes().map(r => ({ r, m: couverture(r) })).sort((a, b) => a.m.length - b.m.length || a.r.nom.localeCompare(b.r.nom));
-    return `<input id="q" type="search" placeholder="Chercher un plat ou un ingrédient">` + rs.map(({ r, m }) => {
+    const formulaire = `<details class="carte"><summary><b>Ajouter ma recette</b></summary>
+      <form data-a="ajout-recette" class="form" style="margin-top:10px"><input name="nom" placeholder="Nom du plat" required><input name="temps" type="number" min="0" placeholder="Min">
+      <textarea name="ing" rows="6" required placeholder="Un ingrédient par ligne, pour 1 personne :&#10;200 g pâtes&#10;2 oeufs&#10;100 ml crème fraîche&#10;sel"></textarea>
+      <button>Enregistrer la recette</button></form></details>`;
+    return formulaire + `<input id="q" type="search" placeholder="Chercher un plat ou un ingrédient">` + rs.map(({ r, m }) => {
       const au = S.plan.includes(r.id);
       const statut = m.length === 0 ? '<span class="ok">Tout est là</span>' : `<span class="ko">Il manque : ${esc(m.map(x => x[0]).join(', '))}</span>`;
       const lis = r.ing.map(i => `<li class="${estBase(i[0]) || dispo(i) >= i[1] ? 'ok' : 'ko'}">${esc(i[0])} : ${fmt(i[1], i[2])}</li>`).join('');
@@ -249,7 +253,35 @@ const ACTIONS = {
       e => { res.innerHTML = `<p class="ko">Position refusée ou indisponible (${esc(e.message)}).</p>`; }, { timeout: 15000 });
   }
 };
+// Une ligne = « 200 g pâtes », « 2 oeufs », « 1,5 kg pommes de terre » ou « sel » (sans quantité -> 1 pièce)
+const UNITES_SAISIE = { g: ['g', 1], kg: ['g', 1000], ml: ['ml', 1], cl: ['ml', 10], l: ['ml', 1000], 'pièce': ['pièce', 1], piece: ['pièce', 1], pièces: ['pièce', 1], pieces: ['pièce', 1],
+  tranche: ['tranche', 1], tranches: ['tranche', 1], gousse: ['gousse', 1], gousses: ['gousse', 1], sachet: ['sachet', 1], sachets: ['sachet', 1] };
+function rayonConnu(nom) {
+  for (const r of RECETTES) for (const i of r.ing) if (canon(i[0]) === canon(nom)) return i[3];
+  return 'Épicerie';
+}
+function parseIngredients(texte) {
+  const res = [];
+  for (const ligne of String(texte).split(/\r?\n/)) {
+    const l = ligne.trim(); if (!l) continue;
+    const m = l.match(/^([\d]+(?:[.,]\d+)?)\s*([a-zA-Zéèêùôî]+)?\s+(.+)$/) || l.match(/^([\d]+(?:[.,]\d+)?)()\s*(.+)$/);
+    let q = 1, u = 'pièce', nom = l;
+    if (m) {
+      const n = parseFloat(m[1].replace(',', '.')); const cle = (m[2] || '').toLowerCase();
+      if (cle && UNITES_SAISIE[cle]) { q = arrondi(n * UNITES_SAISIE[cle][1]); u = UNITES_SAISIE[cle][0]; nom = m[3]; }
+      else { q = n; u = 'pièce'; nom = ((m[2] || '') + ' ' + m[3]).trim(); }   // « 2 oeufs » : le mot n'est pas une unité
+    }
+    res.push([nom.trim(), q, u, rayonConnu(nom)]);
+  }
+  return res;
+}
 const SUBMIT = {
+  'ajout-recette'(f) {
+    const d = new FormData(f); const ing = parseIngredients(d.get('ing'));
+    if (!ing.length) { toast('Ajoute au moins un ingrédient'); return; }
+    S.perso = (S.perso || []).concat({ id: 'p' + Date.now(), nom: d.get('nom').trim(), temps: parseInt(d.get('temps')) || 0, ing, perso: true });
+    sauver(); rendre(); toast('Recette ajoutée : ' + d.get('nom').trim());
+  },
   'sp-cle'(f) { const c = new FormData(f).get('cle').trim(); if (c) localStorage.setItem(CLE_KEY, c); else localStorage.removeItem(CLE_KEY); enLigne.etat = c ? 'Clé enregistrée.' : 'Clé effacée.'; rendre(); },
   'ajout-stock'(f) { const d = new FormData(f); const q = d.get('qte'); ajouterStock(d.get('nom').trim(), q === '' ? null : parseFloat(q), d.get('unite')); sauver(); rendre(); },
   'ajout-manuel'(f) { const d = new FormData(f); S.manuels.push({ id: 'm' + Date.now(), nom: d.get('nom').trim(), rayon: d.get('rayon') }); sauver(); rendre(); },

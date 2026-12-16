@@ -59,6 +59,13 @@ function regime(r) {
   if (noms.some(n => RE_ANIMAL.test(n) && !RE_VEGETAL.test(n))) return 'vegetarien';
   return 'vegan';
 }
+// Gluten : détection par mots (blé, farine, pain, pâtes, sauce soja...). Une farine/pâte « de riz, sarrasin, maïs... » est sans gluten.
+// Approximatif : on ne voit pas les traces dans les sauces, bouillons, flocons d'avoine : ne pas s'y fier en cas de maladie coeliaque.
+const RE_GLUTEN = mots(['pasta', 'pate', 'noodle', 'nouille', 'flour', 'farine', 'bread', 'pain', 'bun', 'tortilla', 'semoule', 'couscous', 'couscou', 'semolina', 'lasagna', 'lasagne',
+  'gnocchi', 'breadcrumb', 'chapelure', 'soy sauce', 'sauce soja', 'wheat', 'ble', 'barley', 'orge', 'rye', 'seigle', 'bulgur', 'boulgour', 'seitan', 'biscuit', 'beer', 'biere',
+  'croissant', 'dough', 'crust', 'cracker', 'oat', 'avoine']);
+const RE_SANS_GLUTEN = mots(['sarrasin', 'buckwheat', 'riz', 'rice', 'mais', 'mai', 'corn', 'maize', 'chickpea', 'pois', 'poi', 'amande', 'almond', 'coco', 'coconut', 'tapioca', 'manioc', 'cassava', 'quinoa', 'millet']);
+const sansGluten = r => !r.ing.some(i => { const n = norm(i[0]); return RE_GLUTEN.test(n) && !RE_SANS_GLUTEN.test(n); });
 const LABEL_REGIME = { vegetarien: 'Végétarien', vegan: 'Vegan' };
 let filtreRegime = 'tous', recherche = '';
 
@@ -120,18 +127,18 @@ const VUES = {
       <form data-a="ajout-recette" class="form" style="margin-top:10px"><input name="nom" placeholder="Nom du plat" required><input name="temps" type="number" min="0" placeholder="Min">
       <textarea name="ing" rows="6" required placeholder="Un ingrédient par ligne, pour 1 personne :&#10;200 g pâtes&#10;2 oeufs&#10;100 ml crème fraîche&#10;sel"></textarea>
       <button>Enregistrer la recette</button></form></details>`;
-    const chips = [['tous', 'Tous'], ['vegetarien', 'Végétarien'], ['vegan', 'Vegan'], ['rapide', 'Rapide (20 min)']]
+    const chips = [['tous', 'Tous'], ['vegetarien', 'Végétarien'], ['vegan', 'Vegan'], ['sansgluten', 'Sans gluten'], ['base', 'Fait maison'], ['rapide', 'Rapide (20 min)']]
       .map(([v, l]) => `<button data-a="filtre" data-v="${v}" class="chip ${filtreRegime === v ? 'on' : ''}">${l}</button>`).join('');
     return formulaire + `<input id="q" type="search" placeholder="Chercher un plat ou un ingrédient" value="${esc(recherche)}"><div class="btns chips">${chips}</div>` + rs.map(({ r, m }) => {
       const rg = regime(r);
       const au = S.plan.includes(r.id);
       const statut = m.length === 0 ? '<span class="ok">Tout est là</span>' : `<span class="ko">Il manque : ${esc(m.map(x => x[0]).join(', '))}</span>`;
       const lis = r.ing.map(i => `<li class="${estBase(i[0]) || dispo(i) >= i[1] ? 'ok' : 'ko'}">${esc(i[0])} : ${fmt(i[1], i[2])}</li>`).join('');
-      return `<article class="carte" data-nom="${esc(norm(r.nom + ' ' + r.ing.map(i => i[0]).join(' ')))}" data-regime="${rg}" data-temps="${r.temps}">
-        <h3>${esc(r.nom)}${LABEL_REGIME[rg] ? ` <span class="badge ${rg}">${LABEL_REGIME[rg]}</span>` : ''}</h3><p class="meta">${r.temps} min · ${statut}</p>
+      return `<article class="carte" data-nom="${esc(norm(r.nom + ' ' + r.ing.map(i => i[0]).join(' ')))}" data-regime="${rg}" data-temps="${r.temps}" data-gluten="${sansGluten(r) ? 'sans' : 'avec'}" data-base="${r.base ? '1' : ''}">
+        <h3>${esc(r.nom)}${LABEL_REGIME[rg] ? ` <span class="badge ${rg}">${LABEL_REGIME[rg]}</span>` : ''}${sansGluten(r) ? ' <span class="badge">Sans gluten</span>' : ''}${r.base ? ' <span class="badge base">Fait maison</span>' : ''}</h3><p class="meta">${r.temps} min · ${statut}</p>
         <details><summary>Ingrédients</summary><ul>${lis}</ul></details>
         <div class="btns"><button data-a="menu" data-id="${r.id}" class="${au ? 'on' : ''}">${au ? 'Au menu (retirer)' : 'Ajouter au menu'}</button>
-        <button data-a="mange" data-id="${r.id}">Mangé</button>${r.perso ? `<button data-a="suppr-perso" data-id="${r.id}">Supprimer</button>` : ''}</div></article>`;
+        <button data-a="mange" data-id="${r.id}">${r.produit ? 'Cuisiné (ajoute au stock)' : 'Mangé'}</button>${r.perso ? `<button data-a="suppr-perso" data-id="${r.id}">Supprimer</button>` : ''}</div></article>`;
     }).join('');
   },
   stock() {
@@ -208,6 +215,7 @@ function appliquerFiltres() {
     const okRecherche = !t || c.dataset.nom.includes(t);
     const rg = c.dataset.regime;
     const okRegime = filtreRegime === 'tous' || (filtreRegime === 'vegetarien' && rg !== 'viande') || (filtreRegime === 'vegan' && rg === 'vegan')
+      || (filtreRegime === 'sansgluten' && c.dataset.gluten === 'sans') || (filtreRegime === 'base' && c.dataset.base === '1')
       || (filtreRegime === 'rapide' && +c.dataset.temps <= 20);
     c.hidden = !(okRecherche && okRegime);
   });
@@ -233,8 +241,9 @@ const ACTIONS = {
       const it = trouveStock(ing[0]);
       if (it && it.qte != null && it.unite === ing[2]) { it.qte = arrondi(it.qte - ing[1]); if (it.qte <= 0) S.stock.splice(S.stock.indexOf(it), 1); }
     }
+    if (r.produit) ajouterStock(r.produit[0], r.produit[1], r.produit[2]);
     S.plan = S.plan.filter(x => x !== r.id); S.journal.push({ id: r.id, date: new Date().toISOString().slice(0, 10) });
-    sauver(); rendre(); toast('Stock mis à jour : ' + r.nom, true);
+    sauver(); rendre(); toast(r.produit ? `Ajouté au stock : ${r.produit[0]} ${fmt(r.produit[1], r.produit[2])}` : 'Stock mis à jour : ' + r.nom, true);
   },
   undo() { if (snap) { S = Object.assign(defaut(), JSON.parse(snap)); snap = null; sauver(); rendre(); toast('Annulé'); } },
   'qte-stock'(el) { const v = el.value === '' ? null : parseFloat(el.value); const it = S.stock[el.dataset.i]; it.qte = v; if (v === 0) S.stock.splice(el.dataset.i, 1); sauver(); },

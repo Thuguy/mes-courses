@@ -86,7 +86,19 @@ return [
   { id: 'r80', nom: 'Riz au lait', temps: 40, ing: [['riz rond', 60, 'g', E], ['lait', 300, 'ml', C], ['sucre', 20, 'g', E], ['vanille', 2, 'g', E]] },
   { id: 'r81', nom: 'Poêlée d\'épinards et pois chiches', temps: 20, ing: [['épinards', 150, 'g', F], ['pois chiches', 120, 'g', E], ['ail', 1, 'gousse', F], ['oignon', 0.5, 'pièce', F], ['citron', 0.5, 'pièce', F], ['riz', 80, 'g', E]] },
   { id: 'r82', nom: 'Salade de quinoa et avocat', temps: 20, ing: [['quinoa', 80, 'g', E], ['tomates', 2, 'pièce', F], ['concombre', 0.5, 'pièce', F], ['avocat', 0.5, 'pièce', F], ['citron', 0.5, 'pièce', F]] },
-  { id: 'r83', nom: 'Velouté de potiron au lait de coco', temps: 30, ing: [['potiron', 300, 'g', F], ['oignon', 0.5, 'pièce', F], ['lait de coco', 80, 'ml', E], ['bouillon cube', 1, 'pièce', E]] }
+  { id: 'r83', nom: 'Velouté de potiron au lait de coco', temps: 30, ing: [['potiron', 300, 'g', F], ['oignon', 0.5, 'pièce', F], ['lait de coco', 80, 'ml', E], ['bouillon cube', 1, 'pièce', E]] },
+  // Fait maison : « Cuisiné » retire les ingrédients du stock et ajoute le produit fini (champ produit)
+  { id: 'b1', base: true, nom: 'Pâte brisée maison', temps: 15, produit: ['pâte brisée', 1, 'pièce'], ing: [['farine', 250, 'g', E], ['beurre', 125, 'g', C], ['sel', 1, 'g', E], ['eau', 50, 'ml', E]] },
+  { id: 'b2', base: true, nom: 'Pâte à pizza maison (2 pizzas, 1 h de pousse)', temps: 90, produit: ['pâte à pizza', 2, 'pièce'], ing: [['farine', 300, 'g', E], ['levure', 7, 'g', E], ['eau', 180, 'ml', E], ['huile', 15, 'ml', E], ['sel', 5, 'g', E]] },
+  { id: 'b3', base: true, nom: 'Sauce tomate maison', temps: 30, produit: ['sauce tomate', 400, 'g'], ing: [['tomates concassées', 400, 'g', E], ['oignon', 1, 'pièce', F], ['ail', 2, 'gousse', F], ['basilic', 5, 'g', F], ['huile', 15, 'ml', E]] },
+  { id: 'b4', base: true, nom: 'Bouillon de légumes maison (1 litre)', temps: 45, produit: ['bouillon de légumes', 1000, 'ml'], ing: [['carottes', 2, 'pièce', F], ['oignon', 1, 'pièce', F], ['poireau', 1, 'pièce', F], ['céleri', 1, 'pièce', F], ['eau', 1000, 'ml', E]] },
+  { id: 'b5', base: true, nom: 'Pesto maison', temps: 10, produit: ['pesto', 120, 'g'], ing: [['basilic', 50, 'g', F], ['parmesan', 40, 'g', C], ['noix', 30, 'g', E], ['ail', 1, 'gousse', F], ['huile', 60, 'ml', E]] },
+  { id: 'b6', base: true, nom: 'Houmous maison', temps: 10, produit: ['houmous', 250, 'g'], ing: [['pois chiches', 240, 'g', E], ['citron', 1, 'pièce', F], ['ail', 1, 'gousse', F], ['huile', 30, 'ml', E], ['sel', 2, 'g', E]] },
+  { id: 'b7', base: true, nom: 'Mayonnaise maison (oeuf cru)', temps: 10, produit: ['mayonnaise', 200, 'g'], ing: [['oeufs', 1, 'pièce', C], ['moutarde', 10, 'g', E], ['huile', 150, 'ml', E], ['vinaigre', 5, 'ml', E]] },
+  { id: 'b8', base: true, nom: 'Béchamel maison', temps: 10, produit: ['béchamel', 300, 'ml'], ing: [['beurre', 30, 'g', C], ['farine', 30, 'g', E], ['lait', 300, 'ml', C]] },
+  { id: 'b9', base: true, nom: 'Chapelure maison', temps: 15, produit: ['chapelure', 60, 'g'], ing: [['pain', 4, 'tranche', P]] },
+  { id: 'b10', base: true, nom: 'Vinaigrette maison', temps: 5, produit: ['vinaigrette', 120, 'ml'], ing: [['moutarde', 10, 'g', E], ['vinaigre', 30, 'ml', E], ['huile', 90, 'ml', E], ['sel', 1, 'g', E]] },
+  { id: 'b11', base: true, nom: 'Galettes de sarrasin maison (4)', temps: 20, produit: ['galettes de sarrasin', 4, 'pièce'], ing: [['farine de sarrasin', 100, 'g', E], ['oeufs', 1, 'pièce', C], ['eau', 200, 'ml', E], ['sel', 1, 'g', E]] }
 ];
 })();
 // Ingredients de base, jamais comptes dans les courses ni retires du stock

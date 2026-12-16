@@ -13,7 +13,7 @@ const ctx = {
 vm.createContext(ctx);
 // const/let de recettes.js et app.js : on les exporte via un epilogue
 const src = fs.readFileSync(path.join(dir, 'recettes.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'dico.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'app.js'), 'utf8') +
-  '\n;globalThis.RAYONS_TEST=RAYONS;globalThis.UNITES_TEST=UNITES;globalThis.T={norm,couverture,calculCourses,ACTIONS,get S(){return S},set S(v){S=v},RECETTES,ajouterStock,canon,estBase,recetteDepuisSpoonacular,rayonDepuisAllee,spoonacular,enLigne,ingredientsRecherche,toutes,parseIngredients,SUBMIT,regime};';
+  '\n;globalThis.RAYONS_TEST=RAYONS;globalThis.UNITES_TEST=UNITES;globalThis.T={norm,couverture,calculCourses,ACTIONS,get S(){return S},set S(v){S=v},RECETTES,ajouterStock,canon,estBase,recetteDepuisSpoonacular,rayonDepuisAllee,spoonacular,enLigne,ingredientsRecherche,toutes,parseIngredients,SUBMIT,regime,sansGluten};';
 vm.runInContext(src, ctx);
 const T = ctx.T;
 T.RAYONS = ctx.RAYONS_TEST;
@@ -24,7 +24,8 @@ T.RAYONS = ctx.RAYONS_TEST;
   for (const r of T.RECETTES) {
     assert.ok(!ids.has(r.id), 'id en double ' + r.id); ids.add(r.id);
     assert.ok(r.nom && r.temps > 0, 'nom/temps ' + r.id);
-    assert.ok(r.ing.length >= 2, '>= 2 ingredients ' + r.id);
+    assert.ok(r.ing.length >= (r.base ? 1 : 2), 'ingredients ' + r.id);
+    if (r.produit) { assert.ok(r.base && r.produit[1] > 0 && unites.has(r.produit[2]), 'produit ' + r.id); }
     for (const [n, q, u, ray] of r.ing) {
       assert.ok(n && q > 0, 'quantite ' + r.id + ' ' + n);
       assert.ok(unites.has(u), 'unite inconnue ' + u + ' dans ' + r.id);
@@ -99,6 +100,29 @@ assert.strictEqual(T.regime({ ing: [['smoked ham', 1, 'g', 'x']] }), 'viande');
 const nbV = T.RECETTES.filter(r => T.regime(r) !== 'viande').length, nbVg = T.RECETTES.filter(r => T.regime(r) === 'vegan').length;
 assert.ok(nbV >= 20 && nbVg >= 8, 'assez de recettes végétariennes : ' + nbV + ' dont ' + nbVg + ' vegan');
 console.log('ok régimes :', nbV, 'végétariennes dont', nbVg, 'vegan sur', T.RECETTES.length);
+
+// ---- Sans gluten
+const g = id => T.sansGluten(T.RECETTES.find(r => r.id === id));
+assert.strictEqual(g('r1'), false, 'pâtes'); assert.strictEqual(g('r6'), true, 'salade de thon'); assert.strictEqual(g('r4'), false, 'sauce soja');
+assert.strictEqual(g('r9'), true, 'saumon riz brocoli'); assert.strictEqual(g('b11'), true, 'farine de sarrasin = sans gluten'); assert.strictEqual(g('b1'), false, 'farine de blé');
+assert.strictEqual(g('r21'), false, 'gnocchis'); assert.strictEqual(g('r48'), false, 'flocons d\'avoine : par précaution');
+assert.strictEqual(T.sansGluten({ ing: [['farine de riz', 1, 'g', 'x'], ['nouilles de riz', 1, 'g', 'x'], ['tortillas de maïs', 1, 'g', 'x'], ['rice noodles', 1, 'g', 'x']] }), true);
+assert.strictEqual(T.sansGluten({ ing: [['hamburger bun', 1, 'g', 'x']] }), false);
+assert.strictEqual(T.sansGluten({ ing: [['champignons', 1, 'g', 'x'], ['pommes de terre', 1, 'g', 'x'], ['laitue', 1, 'g', 'x']] }), true);
+console.log('ok sans gluten :', T.RECETTES.filter(T.sansGluten).length, 'recettes sur', T.RECETTES.length);
+
+// ---- Fait maison : le produit fini arrive au stock, les ingrédients en sortent, annulation possible
+T.S.perso = []; T.S.plan = ['b3']; T.S.chats = []; T.S.journal = [];
+T.S.stock = [{ nom: 'tomates concassées', qte: 500, unite: 'g' }, { nom: 'oignon', qte: 2, unite: 'pièce' }, { nom: 'ail', qte: 3, unite: 'gousse' }, { nom: 'basilic', qte: 10, unite: 'g' }];
+T.ACTIONS.mange({ dataset: { id: 'b3' } });
+const stM = Object.fromEntries(T.S.stock.map(i => [i.nom, i.qte]));
+assert.strictEqual(stM['sauce tomate'], 400, 'sauce tomate maison ajoutée au stock'); assert.strictEqual(stM['tomates concassées'], 100);
+assert.strictEqual(stM['oignon'], 1); assert.strictEqual(stM['ail'], 1); assert.strictEqual(stM['basilic'], 5);
+T.ACTIONS.undo(); assert.ok(!T.S.stock.some(i => i.nom === 'sauce tomate'), 'annulation retire le produit');
+// ... et la sauce maison couvre une recette qui en demande
+T.S.stock = [{ nom: 'sauce tomate', qte: 400, unite: 'g' }, { nom: 'pâtes', qte: 200, unite: 'g' }, { nom: 'oignon', qte: 1, unite: 'pièce' }, { nom: 'ail', qte: 1, unite: 'gousse' }, { nom: 'parmesan', qte: 50, unite: 'g' }];
+assert.strictEqual(T.couverture(T.RECETTES.find(r => r.id === 'r1')).length, 0);
+console.log('ok fait maison');
 
 // ---- Recettes en ligne
 assert.strictEqual(T.canon('poulet'), T.canon('chicken'), 'poulet = chicken');

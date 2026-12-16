@@ -12,7 +12,7 @@ const ctx = {
 };
 vm.createContext(ctx);
 // const/let de recettes.js et app.js : on les exporte via un epilogue
-const src = fs.readFileSync(path.join(dir, 'recettes.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'dico.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'etapes.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'app.js'), 'utf8') +
+const src = fs.readFileSync(path.join(dir, 'recettes.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'dico.js'), 'utf8') + '\n' + ['etapes.js', 'etapes_a.js', 'etapes_b.js', 'etapes_c.js', 'etapes_d.js'].map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n') + '\n' + fs.readFileSync(path.join(dir, 'app.js'), 'utf8') +
   '\n;globalThis.RAYONS_TEST=RAYONS;globalThis.UNITES_TEST=UNITES;globalThis.T={norm,couverture,calculCourses,ACTIONS,get S(){return S},set S(v){S=v},RECETTES,ajouterStock,canon,estBase,recetteDepuisSpoonacular,rayonDepuisAllee,spoonacular,enLigne,ingredientsRecherche,toutes,parseIngredients,SUBMIT,regime,sansGluten,etapesDe,machineOk,proposerSemaine,penalites,profil,remplacer,proposerDesserts,ETAPES};';
 vm.runInContext(src, ctx);
 const T = ctx.T;
@@ -186,7 +186,12 @@ console.log('ok recette perso');
 // Appel API : en-tête x-api-key, quota lu, erreurs lisibles (fetch simulé, aucune requête réelle)
 // ---- Étapes, personnes, machines, semaine équilibrée
 {
-  for (const r of T.RECETTES) { assert.ok(T.etapesDe(r).length >= 2, 'etapes manquantes ' + r.id); }
+  for (const r of T.RECETTES) {
+    const es = T.etapesDe(r); assert.ok(es.length >= 6 && es.length <= 9, 'etapes ' + r.id + ' : ' + es.length);
+    const noms = r.ing.map(i => i[0]); let nt = 0;
+    for (const e of es) { assert.ok(!/[—–]/.test(e), 'tiret long ' + r.id); for (const m of e.matchAll(/\{([^}]+)\}/g)) { nt++; assert.ok(noms.includes(m[1]), 'token inconnu {' + m[1] + '} dans ' + r.id); } }
+    assert.ok(nt >= 2, 'peu de quantites dans ' + r.id);
+  }
   for (const id of Object.keys(T.ETAPES)) assert.ok(T.RECETTES.some(r => r.id === id), 'etapes orphelines ' + id);
   console.log('ok étapes pour', T.RECETTES.length, 'recettes');
 

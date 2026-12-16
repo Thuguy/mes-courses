@@ -51,6 +51,8 @@ const ings = r => { const k = fixe(r) ? 1 : nbPers(); return k === 1 ? r.ing : r
 const possede = m => (S.machines || []).some(x => norm(x) === norm(m));
 const machineOk = r => !r.machine || possede(r.machine);
 const etapesDe = r => r.etapes || (typeof ETAPES !== 'undefined' && ETAPES[r.id]) || [];
+// Dans une étape, {nom d'ingrédient} devient la quantité pour le nombre de personnes choisi (« 100 g », « 3 » pour des pièces, gousses, tranches, sachets)
+const texteEtape = (r, s) => { const L = ings(r); return String(s).replace(/\{([^}]+)\}/g, (m, n) => { const i = L.find(x => x[0] === n); return !i ? m : ['pièce', 'tranche', 'gousse', 'sachet'].includes(i[2]) ? String(arrondi(i[1])) : arrondi(i[1]) + ' ' + i[2]; }); };
 
 // ---- Régime : déduit automatiquement des ingrédients (fonctionne aussi pour tes recettes et celles de Spoonacular).
 // Approximatif : seuls les ingrédients listés comptent (pas les bouillons, ni la présure du parmesan ; fromage = végétarien).
@@ -223,7 +225,7 @@ const VUES = {
       return `<article class="carte" data-machine="${r.machine ? (machineOk(r) ? 'ok' : 'non') : ''}" data-nom="${esc(norm(r.nom + ' ' + r.ing.map(i => i[0]).join(' ')))}" data-regime="${rg}" data-temps="${r.temps}" data-gluten="${sansGluten(r) ? 'sans' : 'avec'}" data-base="${r.base ? '1' : ''}" data-dessert="${r.dessert ? '1' : ''}">
         <h3>${esc(r.nom)}${LABEL_REGIME[rg] ? ` <span class="badge ${rg}">${LABEL_REGIME[rg]}</span>` : ''}${sansGluten(r) ? ' <span class="badge">Sans gluten</span>' : ''}${r.base ? ' <span class="badge base">Fait maison</span>' : ''}${r.dessert ? ' <span class="badge dessert">Dessert</span>' : ''}${r.machine ? ` <span class="badge base">${esc(r.machine)}</span>` : ''}</h3><p class="meta">${r.temps} min · ${statut}</p>
         <details><summary>Ingrédients${fixe(r) ? '' : ' (' + nbPers() + ' pers.)'}</summary><ul>${lis}</ul></details>
-        ${et.length ? `<details><summary>Recette</summary><ol>${et.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>` : ''}
+        ${et.length ? `<details><summary>Recette</summary><ol>${et.map(x => `<li>${esc(texteEtape(r, x))}</li>`).join('')}</ol></details>` : ''}
         <div class="btns"><button data-a="menu" data-id="${r.id}" class="${au ? 'on' : ''}">${au ? 'Au menu (retirer)' : 'Ajouter au menu'}</button>
         <button data-a="mange" data-id="${r.id}">${r.produit ? 'Cuisiné (ajoute au stock)' : 'Mangé'}</button>${r.perso ? `<button data-a="suppr-perso" data-id="${r.id}">Supprimer</button>` : ''}</div></article>`;
     }).join('');

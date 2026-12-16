@@ -13,7 +13,7 @@ const ctx = {
 vm.createContext(ctx);
 // const/let de recettes.js et app.js : on les exporte via un epilogue
 const src = fs.readFileSync(path.join(dir, 'recettes.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'dico.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'app.js'), 'utf8') +
-  '\n;globalThis.RAYONS_TEST=RAYONS;globalThis.UNITES_TEST=UNITES;globalThis.T={norm,couverture,calculCourses,ACTIONS,get S(){return S},set S(v){S=v},RECETTES,ajouterStock,canon,estBase,recetteDepuisSpoonacular,rayonDepuisAllee,spoonacular,enLigne,ingredientsRecherche,toutes,parseIngredients,SUBMIT};';
+  '\n;globalThis.RAYONS_TEST=RAYONS;globalThis.UNITES_TEST=UNITES;globalThis.T={norm,couverture,calculCourses,ACTIONS,get S(){return S},set S(v){S=v},RECETTES,ajouterStock,canon,estBase,recetteDepuisSpoonacular,rayonDepuisAllee,spoonacular,enLigne,ingredientsRecherche,toutes,parseIngredients,SUBMIT,regime};';
 vm.runInContext(src, ctx);
 const T = ctx.T;
 T.RAYONS = ctx.RAYONS_TEST;
@@ -86,6 +86,20 @@ assert.strictEqual(T.S.manuels.length, 0, 'manuel retire');
 assert.strictEqual(T.S.chats[0].qte, 28, 'chat : 2/j x 14 j');
 assert.ok(!noms.includes('papier'), 'article manuel pas dans le stock alimentaire');
 console.log('ok courses faites');
+// ---- Régime détecté automatiquement
+const rg = id => T.regime(T.RECETTES.find(r => r.id === id));
+assert.strictEqual(rg('r1'), 'vegetarien', 'pâtes sauce tomate + parmesan');
+assert.strictEqual(rg('r3'), 'vegetarien', 'omelette aux champignons : champignon ne doit pas contenir ham');
+assert.strictEqual(rg('r2'), 'viande'); assert.strictEqual(rg('r23'), 'viande', 'poisson pané');
+assert.strictEqual(rg('r68'), 'vegan', 'chili sin carne'); assert.strictEqual(rg('r66'), 'vegan', 'lait de coco n\'est pas du lait animal');
+assert.strictEqual(rg('r69'), 'vegan'); assert.strictEqual(rg('r71'), 'vegan', 'tofu + sauce soja');
+assert.strictEqual(rg('r80'), 'vegetarien', 'riz au lait');
+assert.strictEqual(T.regime({ ing: [['peanut butter', 1, 'g', 'x'], ['hamburger bun', 1, 'g', 'x'], ['laitue', 1, 'g', 'x']] }), 'vegan', 'peanut butter, hamburger bun, laitue : pas d\'animal');
+assert.strictEqual(T.regime({ ing: [['smoked ham', 1, 'g', 'x']] }), 'viande');
+const nbV = T.RECETTES.filter(r => T.regime(r) !== 'viande').length, nbVg = T.RECETTES.filter(r => T.regime(r) === 'vegan').length;
+assert.ok(nbV >= 20 && nbVg >= 8, 'assez de recettes végétariennes : ' + nbV + ' dont ' + nbVg + ' vegan');
+console.log('ok régimes :', nbV, 'végétariennes dont', nbVg, 'vegan sur', T.RECETTES.length);
+
 // ---- Recettes en ligne
 assert.strictEqual(T.canon('poulet'), T.canon('chicken'), 'poulet = chicken');
 assert.strictEqual(T.canon('Tomates'), T.canon('tomatoes'), 'tomates = tomatoes');

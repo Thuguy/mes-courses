@@ -67,7 +67,26 @@ return [
   { id: 'r62', nom: 'Poulet teriyaki', temps: 25, ing: [['poulet', 150, 'g', B], ['sauce soja', 30, 'ml', E], ['miel', 10, 'g', E], ['riz', 80, 'g', E], ['brocoli', 100, 'g', F]] },
   { id: 'r63', nom: 'Salade de chèvre chaud', temps: 15, ing: [['chèvre', 50, 'g', C], ['pain', 2, 'tranche', P], ['salade', 0.5, 'pièce', F], ['tomates', 1, 'pièce', F], ['miel', 10, 'g', E]] },
   { id: 'r64', nom: 'Sandwich poulet avocat', temps: 10, ing: [['pain', 2, 'tranche', P], ['poulet', 80, 'g', B], ['tomates', 1, 'pièce', F], ['salade', 0.25, 'pièce', F], ['avocat', 0.5, 'pièce', F]] },
-  { id: 'r65', nom: 'Pâtes pesto poulet', temps: 20, ing: [['pâtes', 100, 'g', E], ['poulet', 100, 'g', B], ['pesto', 40, 'g', E], ['parmesan', 15, 'g', C]] }
+  { id: 'r65', nom: 'Pâtes pesto poulet', temps: 20, ing: [['pâtes', 100, 'g', E], ['poulet', 100, 'g', B], ['pesto', 40, 'g', E], ['parmesan', 15, 'g', C]] },
+  // Végétarien / vegan (le régime est déduit des ingrédients par l'appli)
+  { id: 'r66', nom: 'Curry de patate douce et épinards', temps: 35, ing: [['patate douce', 250, 'g', F], ['lait de coco', 150, 'ml', E], ['oignon', 1, 'pièce', F], ['curry', 5, 'g', E], ['épinards', 80, 'g', F], ['riz', 80, 'g', E]] },
+  { id: 'r67', nom: 'Buddha bowl pois chiches et avocat', temps: 20, ing: [['quinoa', 80, 'g', E], ['pois chiches', 100, 'g', E], ['avocat', 0.5, 'pièce', F], ['carottes', 1, 'pièce', F], ['concombre', 0.5, 'pièce', F], ['citron', 0.5, 'pièce', F]] },
+  { id: 'r68', nom: 'Chili sin carne', temps: 35, ing: [['haricots rouges', 150, 'g', E], ['maïs', 60, 'g', E], ['tomates concassées', 200, 'g', E], ['poivron', 1, 'pièce', F], ['oignon', 1, 'pièce', F], ['riz', 80, 'g', E]] },
+  { id: 'r69', nom: 'Soupe de lentilles corail au lait de coco', temps: 30, ing: [['lentilles', 100, 'g', E], ['carottes', 1, 'pièce', F], ['oignon', 1, 'pièce', F], ['lait de coco', 80, 'ml', E], ['tomates concassées', 100, 'g', E]] },
+  { id: 'r70', nom: 'Pâtes à l\'ail et au piment', temps: 15, ing: [['pâtes', 100, 'g', E], ['ail', 3, 'gousse', F], ['piment', 2, 'g', E], ['persil', 5, 'g', F]] },
+  { id: 'r71', nom: 'Tofu sauté, brocoli et riz', temps: 25, ing: [['tofu', 150, 'g', C], ['brocoli', 100, 'g', F], ['carottes', 1, 'pièce', F], ['sauce soja', 20, 'ml', E], ['riz', 80, 'g', E]] },
+  { id: 'r72', nom: 'Omelette aux légumes', temps: 15, ing: [['oeufs', 3, 'pièce', C], ['courgette', 0.5, 'pièce', F], ['poivron', 0.5, 'pièce', F], ['oignon', 0.5, 'pièce', F]] },
+  { id: 'r73', nom: 'Gratin de courgettes', temps: 40, ing: [['courgette', 2, 'pièce', F], ['crème fraîche', 80, 'ml', C], ['emmental râpé', 40, 'g', C], ['oeufs', 1, 'pièce', C]] },
+  { id: 'r74', nom: 'Salade grecque', temps: 10, ing: [['tomates', 2, 'pièce', F], ['concombre', 0.5, 'pièce', F], ['feta', 60, 'g', C], ['olives', 30, 'g', E], ['oignon', 0.25, 'pièce', F]] },
+  { id: 'r75', nom: 'Galettes de pommes de terre et carottes', temps: 25, ing: [['pommes de terre', 200, 'g', F], ['carottes', 1, 'pièce', F], ['oeufs', 1, 'pièce', C], ['farine', 20, 'g', E]] },
+  { id: 'r76', nom: 'Quesadillas haricots rouges fromage', temps: 15, ing: [['tortillas', 2, 'pièce', E], ['haricots rouges', 100, 'g', E], ['emmental râpé', 50, 'g', C], ['poivron', 0.5, 'pièce', F], ['maïs', 40, 'g', E]] },
+  { id: 'r77', nom: 'Pad thaï végétarien', temps: 25, ing: [['nouilles', 100, 'g', E], ['tofu', 100, 'g', C], ['oeufs', 1, 'pièce', C], ['carottes', 1, 'pièce', F], ['cacahuètes', 20, 'g', E], ['sauce soja', 20, 'ml', E]] },
+  { id: 'r78', nom: 'Semoule aux légumes et pois chiches', temps: 25, ing: [['semoule', 80, 'g', E], ['courgette', 0.5, 'pièce', F], ['carottes', 1, 'pièce', F], ['pois chiches', 80, 'g', E], ['bouillon cube', 1, 'pièce', E]] },
+  { id: 'r79', nom: 'Tartines chèvre et miel', temps: 10, ing: [['pain', 2, 'tranche', P], ['chèvre', 50, 'g', C], ['miel', 10, 'g', E], ['salade', 0.25, 'pièce', F], ['noix', 10, 'g', E]] },
+  { id: 'r80', nom: 'Riz au lait', temps: 40, ing: [['riz rond', 60, 'g', E], ['lait', 300, 'ml', C], ['sucre', 20, 'g', E], ['vanille', 2, 'g', E]] },
+  { id: 'r81', nom: 'Poêlée d\'épinards et pois chiches', temps: 20, ing: [['épinards', 150, 'g', F], ['pois chiches', 120, 'g', E], ['ail', 1, 'gousse', F], ['oignon', 0.5, 'pièce', F], ['citron', 0.5, 'pièce', F], ['riz', 80, 'g', E]] },
+  { id: 'r82', nom: 'Salade de quinoa et avocat', temps: 20, ing: [['quinoa', 80, 'g', E], ['tomates', 2, 'pièce', F], ['concombre', 0.5, 'pièce', F], ['avocat', 0.5, 'pièce', F], ['citron', 0.5, 'pièce', F]] },
+  { id: 'r83', nom: 'Velouté de potiron au lait de coco', temps: 30, ing: [['potiron', 300, 'g', F], ['oignon', 0.5, 'pièce', F], ['lait de coco', 80, 'ml', E], ['bouillon cube', 1, 'pièce', E]] }
 ];
 })();
 // Ingredients de base, jamais comptes dans les courses ni retires du stock

@@ -23,5 +23,5 @@ const DICO_FR_EN = {
   'piment': 'chili pepper', 'olives': 'olives', 'noix': 'walnut', 'amandes': 'almond', 'cacahuètes': 'peanut', 'noix de coco': 'coconut', 'tofu': 'tofu',
   "flocons d'avoine": 'oats', 'merguez': 'merguez sausage', 'pesto': 'pesto', 'gorgonzola': 'gorgonzola', 'galettes de sarrasin': 'buckwheat crepes',
   'pain à burger': 'hamburger bun', 'houmous': 'hummus', 'mayonnaise': 'mayonnaise', 'béchamel': 'bechamel sauce', 'vinaigrette': 'vinaigrette',
-  'bouillon de légumes': 'vegetable broth', 'farine de sarrasin': 'buckwheat flour', 'farine de riz': 'rice flour'
+  'bouillon de légumes': 'vegetable broth', 'farine de sarrasin': 'buckwheat flour', 'farine de riz': 'rice flour', 'graines de chia': 'chia seeds', 'mascarpone': 'mascarpone', 'reblochon': 'reblochon', 'fromage blanc': 'cottage cheese', 'café': 'coffee', 'biscuits à la cuillère': 'ladyfingers'
 };

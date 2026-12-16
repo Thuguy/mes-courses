@@ -111,6 +111,15 @@ assert.strictEqual(T.sansGluten({ ing: [['hamburger bun', 1, 'g', 'x']] }), fals
 assert.strictEqual(T.sansGluten({ ing: [['champignons', 1, 'g', 'x'], ['pommes de terre', 1, 'g', 'x'], ['laitue', 1, 'g', 'x']] }), true);
 console.log('ok sans gluten :', T.RECETTES.filter(T.sansGluten).length, 'recettes sur', T.RECETTES.length);
 
+// ---- Desserts et plats ajoutés
+const rd = id => T.RECETTES.find(r => r.id === id);
+assert.strictEqual(T.regime(rd('d1')), 'vegetarien'); assert.strictEqual(T.regime(rd('d2')), 'vegan'); assert.strictEqual(T.regime(rd('d14')), 'vegan');
+assert.strictEqual(T.regime(rd('d17')), 'vegetarien', 'mascarpone'); assert.strictEqual(T.regime(rd('r94')), 'viande'); assert.strictEqual(T.regime(rd('r99')), 'vegan');
+assert.strictEqual(T.regime({ ing: [['reblochon', 1, 'g', 'x'], ['camembert', 1, 'g', 'x']] }), 'vegetarien', 'fromages');
+assert.strictEqual(T.sansGluten(rd('d2')), true); assert.strictEqual(T.sansGluten(rd('d17')), false, 'biscuits'); assert.strictEqual(T.sansGluten(rd('d1')), true);
+const nbD = T.RECETTES.filter(r => r.dessert).length; assert.ok(nbD >= 20, 'desserts : ' + nbD);
+console.log('ok desserts :', nbD, '/', T.RECETTES.length, 'recettes au total');
+
 // ---- Fait maison : le produit fini arrive au stock, les ingrédients en sortent, annulation possible
 T.S.perso = []; T.S.plan = ['b3']; T.S.chats = []; T.S.journal = [];
 T.S.stock = [{ nom: 'tomates concassées', qte: 500, unite: 'g' }, { nom: 'oignon', qte: 2, unite: 'pièce' }, { nom: 'ail', qte: 3, unite: 'gousse' }, { nom: 'basilic', qte: 10, unite: 'g' }];

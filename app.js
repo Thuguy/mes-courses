@@ -51,7 +51,7 @@ const RE_VIANDE = mots(['chicken', 'beef', 'pork', 'ham', 'bacon', 'sausage', 't
   'meat', 'steak', 'chorizo', 'prosciutto', 'salami', 'merguez', 'poulet', 'boeuf', 'porc', 'jambon', 'lardon', 'saucisse', 'dinde', 'canard', 'agneau', 'veau',
   'saumon', 'thon', 'crevette', 'cabillaud', 'poisson', 'viande', 'anchoi']);
 const RE_ANIMAL = mots(['egg', 'oeuf', 'milk', 'lait', 'butter', 'beurre', 'cheese', 'fromage', 'parmesan', 'mozzarella', 'emmental', 'chevre', 'feta', 'gorgonzola', 'cream', 'creme',
-  'yogurt', 'yaourt', 'honey', 'miel', 'gelatin', 'gelatine']);
+  'yogurt', 'yaourt', 'honey', 'miel', 'gelatin', 'gelatine', 'reblochon', 'camembert', 'brie', 'comte', 'gruyere', 'ricotta', 'mascarpone', 'burrata', 'cheddar', 'roquefort', 'raclette', 'mimolette', 'skyr', 'kefir']);
 const RE_VEGETAL = mots(['coco', 'coconut', 'soy', 'soja', 'almond', 'amande', 'oat', 'avoine', 'peanut', 'cacahuete', 'cocoa', 'cacao']);   // « lait de coco », « peanut butter » : pas animal
 function regime(r) {
   const noms = r.ing.map(i => norm(i[0]));
@@ -127,15 +127,15 @@ const VUES = {
       <form data-a="ajout-recette" class="form" style="margin-top:10px"><input name="nom" placeholder="Nom du plat" required><input name="temps" type="number" min="0" placeholder="Min">
       <textarea name="ing" rows="6" required placeholder="Un ingrédient par ligne, pour 1 personne :&#10;200 g pâtes&#10;2 oeufs&#10;100 ml crème fraîche&#10;sel"></textarea>
       <button>Enregistrer la recette</button></form></details>`;
-    const chips = [['tous', 'Tous'], ['vegetarien', 'Végétarien'], ['vegan', 'Vegan'], ['sansgluten', 'Sans gluten'], ['base', 'Fait maison'], ['rapide', 'Rapide (20 min)']]
+    const chips = [['tous', 'Tous'], ['vegetarien', 'Végétarien'], ['vegan', 'Vegan'], ['sansgluten', 'Sans gluten'], ['dessert', 'Dessert'], ['base', 'Fait maison'], ['rapide', 'Rapide (20 min)']]
       .map(([v, l]) => `<button data-a="filtre" data-v="${v}" class="chip ${filtreRegime === v ? 'on' : ''}">${l}</button>`).join('');
     return formulaire + `<input id="q" type="search" placeholder="Chercher un plat ou un ingrédient" value="${esc(recherche)}"><div class="btns chips">${chips}</div>` + rs.map(({ r, m }) => {
       const rg = regime(r);
       const au = S.plan.includes(r.id);
       const statut = m.length === 0 ? '<span class="ok">Tout est là</span>' : `<span class="ko">Il manque : ${esc(m.map(x => x[0]).join(', '))}</span>`;
       const lis = r.ing.map(i => `<li class="${estBase(i[0]) || dispo(i) >= i[1] ? 'ok' : 'ko'}">${esc(i[0])} : ${fmt(i[1], i[2])}</li>`).join('');
-      return `<article class="carte" data-nom="${esc(norm(r.nom + ' ' + r.ing.map(i => i[0]).join(' ')))}" data-regime="${rg}" data-temps="${r.temps}" data-gluten="${sansGluten(r) ? 'sans' : 'avec'}" data-base="${r.base ? '1' : ''}">
-        <h3>${esc(r.nom)}${LABEL_REGIME[rg] ? ` <span class="badge ${rg}">${LABEL_REGIME[rg]}</span>` : ''}${sansGluten(r) ? ' <span class="badge">Sans gluten</span>' : ''}${r.base ? ' <span class="badge base">Fait maison</span>' : ''}</h3><p class="meta">${r.temps} min · ${statut}</p>
+      return `<article class="carte" data-nom="${esc(norm(r.nom + ' ' + r.ing.map(i => i[0]).join(' ')))}" data-regime="${rg}" data-temps="${r.temps}" data-gluten="${sansGluten(r) ? 'sans' : 'avec'}" data-base="${r.base ? '1' : ''}" data-dessert="${r.dessert ? '1' : ''}">
+        <h3>${esc(r.nom)}${LABEL_REGIME[rg] ? ` <span class="badge ${rg}">${LABEL_REGIME[rg]}</span>` : ''}${sansGluten(r) ? ' <span class="badge">Sans gluten</span>' : ''}${r.base ? ' <span class="badge base">Fait maison</span>' : ''}${r.dessert ? ' <span class="badge dessert">Dessert</span>' : ''}</h3><p class="meta">${r.temps} min · ${statut}</p>
         <details><summary>Ingrédients</summary><ul>${lis}</ul></details>
         <div class="btns"><button data-a="menu" data-id="${r.id}" class="${au ? 'on' : ''}">${au ? 'Au menu (retirer)' : 'Ajouter au menu'}</button>
         <button data-a="mange" data-id="${r.id}">${r.produit ? 'Cuisiné (ajoute au stock)' : 'Mangé'}</button>${r.perso ? `<button data-a="suppr-perso" data-id="${r.id}">Supprimer</button>` : ''}</div></article>`;
@@ -215,7 +215,7 @@ function appliquerFiltres() {
     const okRecherche = !t || c.dataset.nom.includes(t);
     const rg = c.dataset.regime;
     const okRegime = filtreRegime === 'tous' || (filtreRegime === 'vegetarien' && rg !== 'viande') || (filtreRegime === 'vegan' && rg === 'vegan')
-      || (filtreRegime === 'sansgluten' && c.dataset.gluten === 'sans') || (filtreRegime === 'base' && c.dataset.base === '1')
+      || (filtreRegime === 'sansgluten' && c.dataset.gluten === 'sans') || (filtreRegime === 'base' && c.dataset.base === '1') || (filtreRegime === 'dessert' && c.dataset.dessert === '1')
       || (filtreRegime === 'rapide' && +c.dataset.temps <= 20);
     c.hidden = !(okRecherche && okRegime);
   });
